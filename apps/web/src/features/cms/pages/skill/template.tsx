@@ -62,7 +62,7 @@ const SkillTemplate = ({ document, communityCta }: Props) => {
                     src={
                       document.icon
                         ? cmsImageUrl(document.icon.url)
-                        : "/package-fallback-icon.png"
+                        : "/skill-fallback-icon.svg"
                     }
                     width={64}
                     height={64}

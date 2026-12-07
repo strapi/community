@@ -66,11 +66,13 @@ export async function POST(req: NextRequest) {
   if (owner_type === "plugin::better-auth.organization" && !owner_id)
     errors.push("Select an organization to submit as.");
   if (!agreed) errors.push("You must agree to the terms.");
+  const imageFile = formData.get("logo_file");
+  if (!(imageFile instanceof File) || imageFile.size === 0)
+    errors.push("A screenshot of the project is required.");
   if (errors.length > 0) return NextResponse.json({ errors }, { status: 422 });
 
   let imageFileId: number | null = null;
-  const imageFile = formData.get("logo_file");
-  if (imageFile instanceof File && imageFile.size > 0) {
+  if (imageFile instanceof File) {
     if (!ALLOWED_IMAGE_TYPES.includes(imageFile.type)) {
       return NextResponse.json(
         { error: "Screenshot must be a PNG, JPEG, SVG, or WebP image." },
@@ -85,8 +87,10 @@ export async function POST(req: NextRequest) {
     }
     imageFileId = await uploadImageToStrapi(imageFile, LOG);
     if (!imageFileId) {
-      console.warn(
-        `[${LOG}] Screenshot upload failed — submission will proceed without it.`,
+      console.error(`[${LOG}] Screenshot upload failed.`);
+      return NextResponse.json(
+        { error: "The screenshot could not be uploaded. Please try again." },
+        { status: 502 },
       );
     }
   }

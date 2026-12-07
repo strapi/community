@@ -8,7 +8,7 @@ type Props = {
 
 const Hit = ({ hit }: Props) => {
   const image = {
-    src: hit.icon ? cmsImageUrl(hit.icon.url) : "/package-fallback-icon.png",
+    src: hit.icon ? cmsImageUrl(hit.icon.url) : "/skill-fallback-icon.svg",
     alt: hit.icon?.alternativeText || hit.name || "",
     size: "S" as const,
   };

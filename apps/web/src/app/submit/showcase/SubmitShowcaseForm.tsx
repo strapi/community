@@ -48,6 +48,7 @@ function validate(f: ShowcaseFormFields): FieldErrors<ShowcaseFormFields> {
   if (!f.description.trim()) e.description = "Description is required.";
   else if (f.description.trim().length > DESCRIPTION_MAX_LENGTH)
     e.description = `Description must be ${DESCRIPTION_MAX_LENGTH} characters or fewer.`;
+  if (!f.logo_file) e.logo_file = "A screenshot of the project is required.";
   if (!f.agreed) e.agreed = "You must agree to the terms to continue.";
   if (f.owner_type === "plugin::better-auth.organization" && !f.owner_id)
     e.owner_id = "Select an organization to submit as.";
@@ -225,13 +226,19 @@ export function SubmitShowcaseForm({
       </div>
 
       <div className="mb-5">
-        <Label htmlFor="logo_file">Screenshot</Label>
+        <Label htmlFor="logo_file" required>
+          Screenshot
+        </Label>
         <ImageUpload
           file={fields.logo_file}
           onChange={(f) => set("logo_file", f)}
           hasError={!!errors.logo_file}
         />
         <FieldError message={errors.logo_file as string} />
+        <Hint>
+          A screenshot of the live site, shown on the showcase page. PNG, JPEG,
+          SVG or WebP, up to 2 MB.
+        </Hint>
       </div>
 
       <div className="mb-5">

@@ -212,7 +212,7 @@ const UserTemplate = ({ document, relatedContent, communityCta }: Props) => {
                       image={{
                         src: skill.icon
                           ? cmsImageUrl(skill.icon.url)
-                          : "/package-fallback-icon.png",
+                          : "/skill-fallback-icon.svg",
                         alt: skill.icon?.alternativeText || "",
                         size: "S",
                       }}
