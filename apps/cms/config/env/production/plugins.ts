@@ -65,6 +65,7 @@ export default ({ env }) => ({
             submissionReceived: `${N8N_WEBHOOK_NS}/template-submission-received`,
             approved: `${N8N_WEBHOOK_NS}/template-approved`,
             declined: `${N8N_WEBHOOK_NS}/template-declined`,
+            changesRequested: `${N8N_WEBHOOK_NS}/template-changes-requested`,
           },
         },
         {
@@ -81,6 +82,7 @@ export default ({ env }) => ({
             submissionReceived: `${N8N_WEBHOOK_NS}/showcase-submission-received`,
             approved: `${N8N_WEBHOOK_NS}/showcase-approved`,
             declined: `${N8N_WEBHOOK_NS}/showcase-declined`,
+            changesRequested: `${N8N_WEBHOOK_NS}/showcase-changes-requested`,
           },
         },
         {
@@ -97,6 +99,7 @@ export default ({ env }) => ({
             submissionReceived: `${N8N_WEBHOOK_NS}/skill-submission-received`,
             approved: `${N8N_WEBHOOK_NS}/skill-approved`,
             declined: `${N8N_WEBHOOK_NS}/skill-declined`,
+            changesRequested: `${N8N_WEBHOOK_NS}/skill-changes-requested`,
           },
         },
       ],

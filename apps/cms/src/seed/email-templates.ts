@@ -9,12 +9,28 @@ type SeedTemplate = {
 
 /**
  * Email copy for the showcase/skill n8n workflows
- * (apps/automation/workflows/{showcase,skill}-*), which look templates up
+ * (apps/automation/workflows/{showcase,skill}-*) and for
+ * template-changes-requested, which look templates up
  * by `key` through the render-email sub-workflow. Variable names follow the
  * plugin/template emails (`package_name`, `author_name`, …), since the
  * workflows share that convention.
  */
 const TEMPLATES: SeedTemplate[] = [
+  {
+    key: "template-changes-requested",
+    subject: "Changes requested for your template: {{ package_name }}",
+    description:
+      "Sent by n8n when a reviewer requests changes on a template submission. Variables: package_name, author_name, reviewer_feedback.",
+    body: `Hi {{ author_name }},
+
+Thanks for submitting **{{ package_name }}** to the Strapi community marketplace. Before we can list it, the reviewer has asked for a few changes:
+
+> {{ reviewer_feedback }}
+
+Once you've addressed the feedback, update the repository and reply to this email — we'll re-review.
+
+— The Strapi Community team`,
+  },
   {
     key: "showcase-submission-received",
     subject: "We've received your showcase: {{ package_name }}",
@@ -61,6 +77,21 @@ If you'd like to discuss the decision or address the points raised, reply to thi
 — The Strapi Community team`,
   },
   {
+    key: "showcase-changes-requested",
+    subject: "Changes requested for your showcase: {{ package_name }}",
+    description:
+      "Sent by n8n when a reviewer requests changes on a showcase submission. Variables: package_name, author_name, reviewer_feedback.",
+    body: `Hi {{ author_name }},
+
+Thanks for submitting **{{ package_name }}** to the Strapi community showcase. Before we can feature it, the reviewer has asked for a few changes:
+
+> {{ reviewer_feedback }}
+
+Once you've addressed the feedback, reply to this email and we'll take another look.
+
+— The Strapi Community team`,
+  },
+  {
     key: "skill-submission-received",
     subject: "We've received your skill: {{ package_name }}",
     description:
@@ -87,6 +118,21 @@ Good news — **{{ package_name }}** has been approved and is now live on the St
 View your listing: {{ marketplace_link }}
 
 Thanks for contributing to the ecosystem.
+
+— The Strapi Community team`,
+  },
+  {
+    key: "skill-changes-requested",
+    subject: "Changes requested for your skill: {{ package_name }}",
+    description:
+      "Sent by n8n when a reviewer requests changes on a skill submission. Variables: package_name, author_name, reviewer_feedback.",
+    body: `Hi {{ author_name }},
+
+Thanks for submitting **{{ package_name }}** to the Strapi community marketplace. Before we can list it, the reviewer has asked for a few changes:
+
+> {{ reviewer_feedback }}
+
+Once you've addressed the feedback, update the repository and reply to this email — we'll re-review.
 
 — The Strapi Community team`,
   },
