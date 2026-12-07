@@ -9,6 +9,7 @@ import {
   Monitor,
   Package,
   Search,
+  Sparkles,
 } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { Configure, useHits, useSearchBox } from "react-instantsearch";
@@ -41,6 +42,10 @@ const typeConfig: Record<
   showcase: {
     icon: <Monitor className="h-4 w-4 text-(--color-primary600)" />,
     badgeClass: "bg-(--color-primary500) text-white",
+  },
+  skill: {
+    icon: <Sparkles className="h-4 w-4 text-(--color-primary600)" />,
+    badgeClass: "bg-(--color-primary600) text-white",
   },
   template: {
     icon: <LayoutTemplate className="h-4 w-4 text-(--color-primary600)" />,

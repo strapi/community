@@ -1,4 +1,8 @@
 import { toast } from "sonner";
+import {
+  normalizeSubmission,
+  SUBMISSION_TYPE_CONFIG,
+} from "./submission-types";
 import type {
   OwnerType,
   PickerResult,
@@ -8,10 +12,7 @@ import type {
 
 const CMS_URL = process.env.NEXT_PUBLIC_CMS_URL;
 
-const PLURAL: Record<SubmissionType, string> = {
-  package: "packages",
-  template: "templates",
-};
+const plural = (type: SubmissionType) => SUBMISSION_TYPE_CONFIG[type].plural;
 
 async function extractErrorMessage(res: Response, fallback: string) {
   const body = await res.json().catch(() => null);
@@ -29,7 +30,7 @@ export async function getSubmission(
 ): Promise<SubmissionDetail | undefined> {
   try {
     const res = await fetch(
-      `${CMS_URL}/api/${PLURAL[type]}/${documentId}/submission`,
+      `${CMS_URL}/api/${plural(type)}/${documentId}/submission`,
       { credentials: "include" },
     );
 
@@ -39,7 +40,7 @@ export async function getSubmission(
       );
     }
 
-    return (await res.json()) as SubmissionDetail;
+    return normalizeSubmission<SubmissionDetail>(type, await res.json());
   } catch (error) {
     console.error("Submission fetch failed:", error);
     toast.error(
@@ -56,9 +57,25 @@ export type SubmissionUpdateData = {
   maintainers?: string[];
   readme?: string;
   readme_auto_sync?: boolean;
-  /** Templates only. */
-  preview_link?: string;
+  /** The type's external link (template demo / showcase live site). */
+  link?: string;
 };
+
+/**
+ * Maps the normalized form data back onto the type's CMS field names
+ * (`name` → a showcase's `title`, `link` → `preview_link`/`url`) and drops
+ * fields the type doesn't have.
+ */
+function toCmsData(type: SubmissionType, data: SubmissionUpdateData) {
+  const config = SUBMISSION_TYPE_CONFIG[type];
+  const { name, link, readme, readme_auto_sync, ...rest } = data;
+  return {
+    ...rest,
+    ...(name !== undefined && { [config.nameField]: name }),
+    ...(config.link && link !== undefined && { [config.link.field]: link }),
+    ...(config.readmeSource && { readme, readme_auto_sync }),
+  };
+}
 
 /**
  * PUT /packages/:id (or the template equivalent) — the core content-api
@@ -73,11 +90,11 @@ export async function updateSubmission(
   data: SubmissionUpdateData,
 ): Promise<SubmissionDetail | undefined> {
   try {
-    const res = await fetch(`${CMS_URL}/api/${PLURAL[type]}/${documentId}`, {
+    const res = await fetch(`${CMS_URL}/api/${plural(type)}/${documentId}`, {
       method: "PUT",
       credentials: "include",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ data }),
+      body: JSON.stringify({ data: toCmsData(type, data) }),
     });
 
     if (!res.ok) {
@@ -86,8 +103,17 @@ export async function updateSubmission(
       );
     }
 
-    const body = (await res.json()) as { data?: SubmissionDetail };
-    return body.data ?? (body as unknown as SubmissionDetail);
+    const body = (await res.json()) as { data?: Record<string, unknown> };
+    // The core `update` response doesn't populate relations/media — keep
+    // only the plain fields, normalized, and let the caller merge them.
+    const fields = normalizeSubmission<Record<string, unknown>>(
+      type,
+      body.data ?? body,
+    );
+    for (const key of ["image", "categories", "maintainers", "url"]) {
+      delete fields[key];
+    }
+    return fields as unknown as SubmissionDetail;
   } catch (error) {
     console.error("Submission update failed:", error);
     toast.error(
@@ -98,9 +124,9 @@ export async function updateSubmission(
 }
 
 /**
- * POST /packages/:documentId/icon (or the template
- * `.../preview-image` equivalent) — replaces the logo/preview image
- * directly, outside the plain-field `update` route.
+ * POST /<plural>/:documentId/<imageRoute> (e.g. `/packages/:id/icon`) —
+ * replaces the logo/preview image directly, outside the plain-field
+ * `update` route.
  */
 export async function uploadSubmissionImage(
   type: SubmissionType,
@@ -108,12 +134,12 @@ export async function uploadSubmissionImage(
   file: File,
 ): Promise<string | undefined> {
   try {
-    const path = type === "package" ? "icon" : "preview-image";
+    const path = SUBMISSION_TYPE_CONFIG[type].imageRoute;
     const form = new FormData();
     form.append("file", file);
 
     const res = await fetch(
-      `${CMS_URL}/api/${PLURAL[type]}/${documentId}/${path}`,
+      `${CMS_URL}/api/${plural(type)}/${documentId}/${path}`,
       { method: "POST", credentials: "include", body: form },
     );
 
@@ -146,7 +172,7 @@ export async function transferSubmission(
 ): Promise<boolean> {
   try {
     const res = await fetch(
-      `${CMS_URL}/api/${PLURAL[type]}/${documentId}/transfer`,
+      `${CMS_URL}/api/${plural(type)}/${documentId}/transfer`,
       {
         method: "POST",
         credentials: "include",
@@ -178,7 +204,7 @@ export async function deleteSubmission(
 ): Promise<boolean> {
   try {
     const res = await fetch(
-      `${CMS_URL}/api/${PLURAL[type]}/${documentId}/submission`,
+      `${CMS_URL}/api/${plural(type)}/${documentId}/submission`,
       { method: "DELETE", credentials: "include" },
     );
 

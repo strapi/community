@@ -16,12 +16,14 @@ export function registerSubmissionsGraph(mcp: Mcp) {
     name: "marketplace_submissions_graph",
     title: "Marketplace submissions over time",
     description:
-      "Return a time series of marketplace submissions (plugins + templates) bucketed by day, week or month, using each submission's creation date. Each point has the new submissions in that bucket and the running cumulative total. Optionally restrict to one type.",
+      "Return a time series of marketplace submissions (plugins, templates, showcases, skills) bucketed by day, week or month, using each submission's creation date. Each point has the new submissions in that bucket and the running cumulative total. Optionally restrict to one type.",
     auth: { policies: [{ action: ACTION.ANALYTICS_READ }] },
     resolveInputSchema: () =>
       z.object({
         period: z.enum(["daily", "weekly", "monthly"]).default("daily"),
-        type: z.enum(["plugin", "template", "all"]).default("all"),
+        type: z
+          .enum(["plugin", "template", "showcase", "skill", "all"])
+          .default("all"),
       }),
     resolveOutputSchema: () =>
       z.object({

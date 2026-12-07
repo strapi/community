@@ -15,12 +15,12 @@ export function registerSubmissionStats(mcp: Mcp) {
     name: "marketplace_submission_stats",
     title: "Marketplace submission stats",
     description:
-      "Count marketplace submissions (plugins + templates), broken down by content type and by moderation status (submitted, under_review, changes_requested, rejected, approved). Optionally restrict to one type or to submissions created on/after a date.",
+      "Count marketplace submissions (plugins, templates, showcases, skills), broken down by content type and by moderation status (submitted, under_review, changes_requested, rejected, approved). Optionally restrict to one type or to submissions created on/after a date.",
     auth: { policies: [{ action: ACTION.ANALYTICS_READ }] },
     resolveInputSchema: () =>
       z.object({
         type: z
-          .enum(["plugin", "template", "all"])
+          .enum(["plugin", "template", "showcase", "skill", "all"])
           .default("all")
           .describe("Which submission type to count"),
         since: z
@@ -36,6 +36,8 @@ export function registerSubmissionStats(mcp: Mcp) {
         byType: z.object({
           plugin: z.number(),
           template: z.number(),
+          showcase: z.number(),
+          skill: z.number(),
         }),
         byStatus: z.object({
           submitted: z.number(),
@@ -55,7 +57,7 @@ export function registerSubmissionStats(mcp: Mcp) {
             since: args.since,
           });
 
-          const byType = { plugin: 0, template: 0 };
+          const byType = { plugin: 0, template: 0, showcase: 0, skill: 0 };
           const byStatus: Record<SubmissionStatus | "unknown", number> = {
             submitted: 0,
             under_review: 0,

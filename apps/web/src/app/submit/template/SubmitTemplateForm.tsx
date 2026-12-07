@@ -21,10 +21,13 @@ import {
   DESCRIPTION_MAX_LENGTH,
   URL_RE,
 } from "@/features/submit/lib/validation";
-import type { BaseFormFields, FieldErrors } from "@/features/submit/types";
+import type {
+  FieldErrors,
+  RepositoryFormFields,
+} from "@/features/submit/types";
 import { cn } from "@/lib/utils";
 
-interface TemplateFormFields extends BaseFormFields {
+interface TemplateFormFields extends RepositoryFormFields {
   template_name: string;
   demo_url: string;
 }
@@ -236,7 +239,7 @@ export function SubmitTemplateForm({
 
       <ReadmeField
         className="mb-5"
-        type="template"
+        source="git repository"
         readme={fields.readme}
         autoSync={fields.readme_auto_sync}
         onReadmeChange={(v) => set("readme", v)}

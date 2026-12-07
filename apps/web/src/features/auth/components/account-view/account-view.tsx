@@ -16,6 +16,7 @@ import {
 import { ArrowUpRightIcon, MenuIcon, XIcon } from "lucide-react";
 import { useContext, useEffect, useMemo, useState } from "react";
 import { SubmissionsView } from "@/features/submissions/components/submissions-view";
+import { isSubmissionType } from "@/features/submissions/lib/submission-types";
 import type {
   SubmissionCategory,
   SubmissionType,
@@ -40,8 +41,7 @@ const viewPaths = {
 
 type Props = {
   pathname?: string;
-  packageCategories?: SubmissionCategory[];
-  templateCategories?: SubmissionCategory[];
+  categoriesByType?: Partial<Record<SubmissionType, SubmissionCategory[]>>;
 };
 
 /**
@@ -59,11 +59,7 @@ type Props = {
  * NOTE: upgrading `@daveyplate/better-auth-ui` won't automatically carry
  * changes to the library's own `AccountView` into this copy.
  */
-export function AccountView({
-  pathname,
-  packageCategories = [],
-  templateCategories = [],
-}: Props) {
+export function AccountView({ pathname, categoriesByType = {} }: Props) {
   const {
     apiKey,
     organization: organizationOptions,
@@ -91,8 +87,8 @@ export function AccountView({
   const segments = pathname?.split("/").filter(Boolean).slice(1) ?? [];
   const isSubmissionEdit = segments[0] === "submissions" && segments.length > 2;
   const editTarget =
-    isSubmissionEdit && segments[1] && segments[2]
-      ? { type: segments[1] as SubmissionType, documentId: segments[2] }
+    isSubmissionEdit && isSubmissionType(segments[1]) && segments[2]
+      ? { type: segments[1], documentId: segments[2] }
       : undefined;
 
   const view: View = isSubmissionEdit
@@ -283,8 +279,7 @@ export function AccountView({
               editHrefFor={(type, documentId) =>
                 `/account/submissions/${type}/${documentId}/edit`
               }
-              packageCategories={packageCategories}
-              templateCategories={templateCategories}
+              categoriesByType={categoriesByType}
             />
           )}
 

@@ -1372,7 +1372,7 @@ export interface ApiShowcaseShowcase extends Struct.CollectionTypeSchema {
     singularName: 'showcase';
   };
   options: {
-    draftAndPublish: false;
+    draftAndPublish: true;
   };
   pluginOptions: {
     webtools: {
@@ -1380,6 +1380,10 @@ export interface ApiShowcaseShowcase extends Struct.CollectionTypeSchema {
     };
   };
   attributes: {
+    business_review: Schema.Attribute.Relation<
+      'oneToOne',
+      'plugin::moderation.business-review'
+    >;
     categories: Schema.Attribute.Relation<
       'oneToMany',
       'api::showcase-category.showcase-category'
@@ -1395,9 +1399,16 @@ export interface ApiShowcaseShowcase extends Struct.CollectionTypeSchema {
       'api::showcase.showcase'
     > &
       Schema.Attribute.Private;
+    overall_status: Schema.Attribute.Enumeration<
+      ['submitted', 'under_review', 'changes_requested', 'rejected', 'approved']
+    >;
     owner: Schema.Attribute.Relation<'morphToOne'>;
     packages: Schema.Attribute.Relation<'oneToMany', 'api::package.package'>;
     publishedAt: Schema.Attribute.DateTime;
+    submission_notes: Schema.Attribute.Text;
+    submitter_agreed_to_terms: Schema.Attribute.Boolean &
+      Schema.Attribute.DefaultTo<false>;
+    submitter_ip: Schema.Attribute.String & Schema.Attribute.Private;
     tech_stacks: Schema.Attribute.Relation<
       'oneToMany',
       'api::tech-stack.tech-stack'
@@ -1408,6 +1419,114 @@ export interface ApiShowcaseShowcase extends Struct.CollectionTypeSchema {
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
     url: Schema.Attribute.String & Schema.Attribute.Required;
+  };
+}
+
+export interface ApiSkillCategorySkillCategory
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'skill_categories';
+  info: {
+    displayName: 'Skill categories';
+    pluralName: 'skill-categories';
+    singularName: 'skill-category';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    description: Schema.Attribute.Text;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::skill-category.skill-category'
+    > &
+      Schema.Attribute.Private;
+    name: Schema.Attribute.String & Schema.Attribute.Required;
+    publishedAt: Schema.Attribute.DateTime;
+    slug: Schema.Attribute.UID<'name'> & Schema.Attribute.Required;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiSkillSkill extends Struct.CollectionTypeSchema {
+  collectionName: 'skills';
+  info: {
+    description: 'AI agent skills (a SKILL.md in a git repository)';
+    displayName: 'Skills';
+    pluralName: 'skills';
+    singularName: 'skill';
+  };
+  options: {
+    draftAndPublish: true;
+  };
+  pluginOptions: {
+    webtools: {
+      enabled: true;
+    };
+  };
+  attributes: {
+    business_review: Schema.Attribute.Relation<
+      'oneToOne',
+      'plugin::moderation.business-review'
+    >;
+    categories: Schema.Attribute.Relation<
+      'manyToMany',
+      'api::skill-category.skill-category'
+    >;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    description: Schema.Attribute.Text &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 300;
+      }>;
+    git_repository: Schema.Attribute.String;
+    icon: Schema.Attribute.Media<'images'>;
+    labels: Schema.Attribute.Component<'shared.labels', false> &
+      Schema.Attribute.Required;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<'oneToMany', 'api::skill.skill'> &
+      Schema.Attribute.Private;
+    maintainers: Schema.Attribute.Relation<
+      'oneToMany',
+      'plugin::better-auth.user'
+    >;
+    name: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 50;
+      }>;
+    overall_status: Schema.Attribute.Enumeration<
+      ['submitted', 'under_review', 'changes_requested', 'rejected', 'approved']
+    >;
+    owner: Schema.Attribute.Relation<'morphToOne'>;
+    publishedAt: Schema.Attribute.DateTime;
+    readme: Schema.Attribute.RichText;
+    readme_auto_sync: Schema.Attribute.Boolean &
+      Schema.Attribute.DefaultTo<true>;
+    sitemap_exclude: Schema.Attribute.Boolean &
+      Schema.Attribute.Private &
+      Schema.Attribute.DefaultTo<false>;
+    skills: Schema.Attribute.JSON;
+    slug: Schema.Attribute.UID<'name'> & Schema.Attribute.Required;
+    stars: Schema.Attribute.Integer;
+    submission_notes: Schema.Attribute.Text;
+    submitter_agreed_to_terms: Schema.Attribute.Boolean &
+      Schema.Attribute.DefaultTo<false>;
+    submitter_ip: Schema.Attribute.String & Schema.Attribute.Private;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    url_alias: Schema.Attribute.Relation<
+      'oneToMany',
+      'plugin::webtools.url-alias'
+    > &
+      Schema.Attribute.Unique;
   };
 }
 
@@ -2869,6 +2988,8 @@ declare module '@strapi/strapi' {
       'api::service.service': ApiServiceService;
       'api::showcase-category.showcase-category': ApiShowcaseCategoryShowcaseCategory;
       'api::showcase.showcase': ApiShowcaseShowcase;
+      'api::skill-category.skill-category': ApiSkillCategorySkillCategory;
+      'api::skill.skill': ApiSkillSkill;
       'api::tech-stack.tech-stack': ApiTechStackTechStack;
       'api::template-category.template-category': ApiTemplateCategoryTemplateCategory;
       'api::template.template': ApiTemplateTemplate;

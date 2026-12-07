@@ -11,7 +11,7 @@ import { Hint, Label } from "../field";
  * submitter unchecks it.
  */
 export function ReadmeField({
-  type,
+  source,
   readme,
   autoSync,
   onReadmeChange,
@@ -20,7 +20,8 @@ export function ReadmeField({
   disabled,
   className,
 }: {
-  type: "package" | "template";
+  /** Where the synced readme comes from, e.g. "git repository". */
+  source: string;
   readme: string;
   autoSync: boolean;
   onReadmeChange: (value: string) => void;
@@ -49,9 +50,8 @@ export function ReadmeField({
             Automatically sync the Readme
           </span>
           <Hint>
-            Kept in sync with the{" "}
-            {type === "package" ? "package registry" : "git repository"}.
-            Uncheck to write it yourself instead.
+            Kept in sync with the {source}. Uncheck to write it yourself
+            instead.
           </Hint>
         </span>
       </label>

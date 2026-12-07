@@ -1,6 +1,6 @@
 const CMS_URL = process.env.NEXT_PUBLIC_CMS_URL;
 
-export type SubmissionKind = "packages" | "templates";
+export type SubmissionKind = "packages" | "templates" | "showcases" | "skills";
 
 /**
  * POST /api/moderation/:plural/submit — called directly from the browser

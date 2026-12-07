@@ -15,6 +15,7 @@ export type PageType =
   | "overview"
   | "package_detail"
   | "template_detail"
+  | "skill_detail"
   | "integration_detail"
   | "package_category"
   | "template_category"
@@ -24,6 +25,8 @@ export type PageType =
   | "roadmap"
   | "submit_plugin"
   | "submit_template"
+  | "submit_showcase"
+  | "submit_skill"
   | "auth"
   | "account"
   | "org_settings"
@@ -35,6 +38,7 @@ export type ContentType =
   | "template"
   | "integration"
   | "showcase"
+  | "skill"
   | "partner"
   | "member"
   | "organization"
@@ -48,6 +52,7 @@ export type SearchIndex =
   | "templates"
   | "integrations"
   | "showcases"
+  | "skills"
   | "members"
   | "partners"
   | "help_pages"
@@ -63,6 +68,8 @@ export type AuthMethod =
 export type FormName =
   | "submit_plugin"
   | "submit_template"
+  | "submit_showcase"
+  | "submit_skill"
   | "edit_plugin"
   | "edit_template"
   | "user_profile"
@@ -208,7 +215,7 @@ export type EventMap = {
     http_status?: number;
   };
   submission_created: {
-    content_type: "package" | "template";
+    content_type: "package" | "template" | "showcase" | "skill";
     submission_id: string;
     owner_type: OwnerType;
     package_type?: string;
@@ -217,12 +224,12 @@ export type EventMap = {
     has_logo?: boolean;
   };
   submission_update: {
-    content_type: "package" | "template";
+    content_type: "package" | "template" | "showcase" | "skill";
     submission_id: string;
     fields_changed?: string;
   };
   submission_delete: {
-    content_type: "package" | "template";
+    content_type: "package" | "template" | "showcase" | "skill";
     submission_id: string;
   };
 

@@ -5,10 +5,7 @@ import { Navigation } from "@/components/layout/navigation";
 import { OrganizationView } from "@/features/auth/components/organization-view";
 import { isAuthEnabled } from "@/features/auth/lib/is-enabled";
 import { cmsClient } from "@/features/cms/lib/strapi";
-import {
-  getPackageCategories,
-  getTemplateCategories,
-} from "@/features/submissions/lib/categories";
+import { getAllSubmissionCategories } from "@/features/submissions/lib/categories";
 import { toProfileLinks } from "@/lib/profile-links";
 
 const contentType = "plugin::better-auth.organization" as const;
@@ -65,10 +62,9 @@ export default async function OrgPage({ params }: Props) {
     populate: { profile: { populate: ["links"] } },
   } satisfies GetQueryParams<typeof contentType>;
 
-  const [{ data }, packageCategories, templateCategories] = await Promise.all([
+  const [{ data }, categoriesByType] = await Promise.all([
     cmsClient.collection(contentType).find(query),
-    getPackageCategories(),
-    getTemplateCategories(),
+    getAllSubmissionCategories(),
   ]);
   const organization = data[0];
 
@@ -90,8 +86,7 @@ export default async function OrgPage({ params }: Props) {
                 }
               : undefined
           }
-          packageCategories={packageCategories}
-          templateCategories={templateCategories}
+          categoriesByType={categoriesByType}
         />
       </main>
     </>

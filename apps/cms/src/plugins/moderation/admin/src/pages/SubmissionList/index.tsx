@@ -20,6 +20,10 @@ interface ContentTypeConfig {
   uid: string;
   pluralName: string;
   label: string;
+  /** Field holding the entry's name — `title` for showcases. */
+  nameField: string;
+  /** Field holding the public URL of the submitted site, if any. */
+  liveUrlField: string | null;
   checks: string[];
   hasSecurityScan: boolean;
 }
@@ -204,7 +208,11 @@ export const SubmissionList = () => {
               return (
                 <Tr key={s.documentId}>
                   <Td>
-                    <Typography fontWeight="semiBold">{s.name}</Typography>
+                    <Typography fontWeight="semiBold">
+                      {String(
+                        s[activeCt?.nameField ?? "name"] ?? s.name ?? "—",
+                      )}
+                    </Typography>
                   </Td>
                   <Td>
                     <Flex direction="column" alignItems="flex-start" gap={1}>

@@ -1,4 +1,6 @@
-export type SubmissionType = "package" | "template";
+import type { SubmissionType, SubmissionTypeConfig } from "./submission-types";
+
+export type { SubmissionType } from "./submission-types";
 
 export type SubmissionImage = { url: string } | null;
 
@@ -10,15 +12,18 @@ export type SubmissionMaintainer = {
   image?: string | null;
 };
 
-/** One row in the "Submissions" list view — a package or a template. */
+/**
+ * One row in the "Submissions" list view. Normalized across types by
+ * `normalizeSubmission` — `name` is a showcase's `title`, and `image` is
+ * whichever media field the type uses (`icon`/`preview_image`/`image`).
+ */
 export type SubmissionSummary = {
   id: number;
   documentId: string;
   name: string;
   description?: string | null;
   overall_status?: string | null;
-  icon?: SubmissionImage;
-  preview_image?: SubmissionImage;
+  image: SubmissionImage;
   /**
    * True only for the account/organization that owns this entry outright.
    * A maintainer sees their maintained-but-not-owned submissions too (with
@@ -29,24 +34,31 @@ export type SubmissionSummary = {
   isOwner: boolean;
 };
 
-export type SubmissionsResponse = {
-  packages: SubmissionSummary[];
-  templates: SubmissionSummary[];
-};
+export type SubmissionsResponse = Record<
+  SubmissionTypeConfig["plural"],
+  SubmissionSummary[]
+>;
 
-/** The full record behind the edit form for one package/template. */
+/** The full record behind the edit form for one submission. */
 export type SubmissionDetail = SubmissionSummary & {
   git_repository?: string | null;
   package_location?: string | null;
-  /** Templates only — a link to a live demo/preview of the template. */
-  preview_link?: string | null;
+  /**
+   * The type's external link, normalized — a template's demo
+   * (`preview_link`) or a showcase's live site (`url`). `null` for types
+   * without one.
+   */
+  link: string | null;
   readme?: string | null;
   // `null` for anything created before this field existed — treat it the
   // same as `true` (syncing is the default), never as opted out.
   readme_auto_sync: boolean | null;
   categories: SubmissionCategory[];
   maintainers: SubmissionMaintainer[];
-  /** The live public page's path (e.g. `/marketplace/<slug>`), or `null` if it isn't published yet. */
+  /**
+   * The live public page's path (e.g. `/marketplace/<slug>`), or `null` if
+   * it isn't published yet or the type has no page (showcases).
+   */
   url: string | null;
 };
 

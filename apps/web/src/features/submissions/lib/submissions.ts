@@ -1,7 +1,29 @@
 import { toast } from "sonner";
-import type { SubmissionsResponse } from "./types";
+import {
+  normalizeSubmission,
+  SUBMISSION_TYPE_CONFIG,
+  SUBMISSION_TYPES,
+} from "./submission-types";
+import type { SubmissionSummary, SubmissionsResponse } from "./types";
 
 const CMS_URL = process.env.NEXT_PUBLIC_CMS_URL;
+
+/** `{ packages, templates, showcases, skills }`, each row normalized. */
+function normalizeResponse(
+  raw: Partial<Record<string, Record<string, unknown>[]>>,
+): SubmissionsResponse {
+  return Object.fromEntries(
+    SUBMISSION_TYPES.map((type) => {
+      const { plural } = SUBMISSION_TYPE_CONFIG[type];
+      return [
+        plural,
+        (raw[plural] ?? []).map((row) =>
+          normalizeSubmission<SubmissionSummary>(type, row),
+        ),
+      ];
+    }),
+  ) as SubmissionsResponse;
+}
 
 async function extractErrorMessage(res: Response, fallback: string) {
   const body = await res.json().catch(() => null);
@@ -23,7 +45,7 @@ export async function getUserSubmissions(): Promise<
       );
     }
 
-    return (await res.json()) as SubmissionsResponse;
+    return normalizeResponse(await res.json());
   } catch (error) {
     console.error("Submissions fetch failed:", error);
     toast.error(
@@ -51,7 +73,7 @@ export async function getOrganizationSubmissions(
       );
     }
 
-    return (await res.json()) as SubmissionsResponse;
+    return normalizeResponse(await res.json());
   } catch (error) {
     console.error("Organization submissions fetch failed:", error);
     toast.error(

@@ -18,14 +18,16 @@ const SearchIndex = async ({ section }: Props) => {
 
   switch (index_name) {
     case "marketplace": {
-      const [packages, templates] = await Promise.all([
+      const [packages, templates, skills] = await Promise.all([
         getSearchServerState(SEARCH_INDEXES.packages),
         getSearchServerState(SEARCH_INDEXES.templates),
+        getSearchServerState(SEARCH_INDEXES.skills),
       ]);
       return (
         <MarketplaceSearch
           packagesServerState={packages}
           templatesServerState={templates}
+          skillsServerState={skills}
         />
       );
     }

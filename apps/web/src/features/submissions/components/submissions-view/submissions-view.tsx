@@ -26,16 +26,14 @@ export function SubmissionsView({
   editTarget,
   backHref,
   editHrefFor,
-  packageCategories,
-  templateCategories,
+  categoriesByType,
 }: {
   variant: "user" | "organization";
   organizationId?: string;
   editTarget?: { type: SubmissionType; documentId: string };
   backHref: string;
   editHrefFor: (type: SubmissionType, documentId: string) => string;
-  packageCategories: SubmissionCategory[];
-  templateCategories: SubmissionCategory[];
+  categoriesByType: Partial<Record<SubmissionType, SubmissionCategory[]>>;
 }) {
   const [data, setData] = useState<SubmissionsResponse | undefined>();
   const [loading, setLoading] = useState(true);
@@ -67,9 +65,7 @@ export function SubmissionsView({
       <SubmissionEditForm
         type={editTarget.type}
         documentId={editTarget.documentId}
-        allCategories={
-          editTarget.type === "package" ? packageCategories : templateCategories
-        }
+        allCategories={categoriesByType[editTarget.type] ?? []}
         backHref={backHref}
       />
     );
@@ -85,11 +81,5 @@ export function SubmissionsView({
     );
   }
 
-  return (
-    <SubmissionList
-      packages={data?.packages ?? []}
-      templates={data?.templates ?? []}
-      editHrefFor={editHrefFor}
-    />
-  );
+  return <SubmissionList data={data} editHrefFor={editHrefFor} />;
 }
