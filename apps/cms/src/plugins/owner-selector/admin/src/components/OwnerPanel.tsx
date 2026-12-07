@@ -18,7 +18,12 @@ interface Props {
   documentId: string;
 }
 
-export const SUPPORTED = ["api::package.package", "api::template.template"];
+export const SUPPORTED = [
+  "api::package.package",
+  "api::template.template",
+  "api::showcase.showcase",
+  "api::skill.skill",
+];
 
 export const OwnerPanel = ({ model, documentId }: Props) => {
   const [open, setOpen] = useState(false);

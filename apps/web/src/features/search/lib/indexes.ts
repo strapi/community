@@ -21,6 +21,10 @@ export const SEARCH_INDEXES = {
     indexName: `${env(process.env.NEXT_PUBLIC_MEILISEARCH_TEMPLATES_INDEX_NAME)}:stars:desc`,
     facets: ["categories.name", "integrations.name"],
   },
+  skills: {
+    indexName: `${env(process.env.NEXT_PUBLIC_MEILISEARCH_SKILLS_INDEX_NAME)}:stars:desc`,
+    facets: ["categories.name"],
+  },
   members: {
     indexName: `${env(process.env.NEXT_PUBLIC_MEILISEARCH_MEMBERS_INDEX_NAME)}:createdAt:desc`,
     facets: ["community_star"],

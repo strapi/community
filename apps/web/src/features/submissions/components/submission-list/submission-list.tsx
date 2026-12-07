@@ -2,7 +2,15 @@ import { Plus } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { cmsImageUrl } from "@/features/cms/lib/image-url";
-import type { SubmissionSummary, SubmissionType } from "../../lib/types";
+import {
+  SUBMISSION_TYPE_CONFIG,
+  SUBMISSION_TYPES,
+} from "../../lib/submission-types";
+import type {
+  SubmissionSummary,
+  SubmissionsResponse,
+  SubmissionType,
+} from "../../lib/types";
 
 /** Only worth calling out while it's still in flux — an approved (or unset) status is just the normal state. */
 const NOTEWORTHY_STATUSES = new Set([
@@ -30,7 +38,7 @@ function SubmissionRow({
   type: SubmissionType;
   editHrefFor: (type: SubmissionType, documentId: string) => string;
 }) {
-  const image = type === "package" ? item.icon : item.preview_image;
+  const image = item.image;
 
   return (
     <div className="flex w-full min-w-0 items-center justify-between gap-3 border-b border-(--color-neutral150) py-3 last:border-b-0">
@@ -120,32 +128,28 @@ function SubmissionSection({
 
 /** The "Submissions" tab's main list — everything owned or maintained, split by content type. */
 export function SubmissionList({
-  packages,
-  templates,
+  data,
   editHrefFor,
 }: {
-  packages: SubmissionSummary[];
-  templates: SubmissionSummary[];
+  data: SubmissionsResponse | undefined;
   editHrefFor: (type: SubmissionType, documentId: string) => string;
 }) {
   return (
     <div className="flex w-full min-w-0 flex-col gap-4 md:gap-6">
-      <SubmissionSection
-        title="Plugins, providers & tools"
-        submitLabel="Submit package"
-        submitHref="/submit/plugin"
-        items={packages}
-        type="package"
-        editHrefFor={editHrefFor}
-      />
-      <SubmissionSection
-        title="Templates"
-        submitLabel="Submit template"
-        submitHref="/submit/template"
-        items={templates}
-        type="template"
-        editHrefFor={editHrefFor}
-      />
+      {SUBMISSION_TYPES.map((type) => {
+        const { plural, list } = SUBMISSION_TYPE_CONFIG[type];
+        return (
+          <SubmissionSection
+            key={type}
+            title={list.title}
+            submitLabel={list.submitLabel}
+            submitHref={list.submitHref}
+            items={data?.[plural] ?? []}
+            type={type}
+            editHrefFor={editHrefFor}
+          />
+        );
+      })}
     </div>
   );
 }

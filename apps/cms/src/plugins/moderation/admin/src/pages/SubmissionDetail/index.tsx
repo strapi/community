@@ -16,6 +16,10 @@ interface ContentTypeConfig {
   uid: string;
   pluralName: string;
   label: string;
+  /** Field holding the entry's name — `title` for showcases. */
+  nameField: string;
+  /** Field holding the public URL of the submitted site, if any. */
+  liveUrlField: string | null;
   hasSecurityScan: boolean;
   checks: string[];
 }
@@ -95,6 +99,8 @@ const CHECK_LABELS: Record<string, string> = {
   mit_license: "MIT license",
   strapi_peer_dep: "Strapi peer dependency",
   enterprise_competition: "Enterprise competition",
+  skill_md_exists: "Contains agent skills",
+  url_reachable: "Live URL reachable",
 };
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
@@ -328,6 +334,13 @@ export const SubmissionDetail = () => {
     );
   }
 
+  const displayName = String(
+    submission?.[ctConfig?.nameField ?? "name"] ?? submission?.name ?? "",
+  );
+  const liveUrl = ctConfig?.liveUrlField
+    ? (submission?.[ctConfig.liveUrlField] as string | undefined)
+    : undefined;
+
   if (!submission || !ctConfig) {
     return (
       <Box padding={8}>
@@ -383,7 +396,7 @@ export const SubmissionDetail = () => {
           style={{ width: 1, height: 20, flexShrink: 0 }}
         />
         <Typography variant="alpha" style={{ lineHeight: 1 }}>
-          {submission.name}
+          {displayName}
         </Typography>
         <StatusBadge status={submission.overall_status} />
       </Flex>
@@ -423,7 +436,25 @@ export const SubmissionDetail = () => {
               <Box style={{ width: "100%" }}>
                 <Card title="Submission Info">
                   <Box>
-                    <InfoRow label="Name" value={submission.name} />
+                    <InfoRow label="Name" value={displayName} />
+                    {liveUrl && (
+                      <>
+                        <Divider />
+                        <InfoRow
+                          label="Live URL"
+                          value={
+                            <a href={liveUrl} target="_blank" rel="noreferrer">
+                              <Typography
+                                textColor="primary600"
+                                style={{ wordBreak: "break-all" }}
+                              >
+                                {liveUrl}
+                              </Typography>
+                            </a>
+                          }
+                        />
+                      </>
+                    )}
                     {submission.type && (
                       <>
                         <Divider />

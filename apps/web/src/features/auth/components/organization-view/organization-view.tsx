@@ -20,6 +20,7 @@ import { ArrowUpRightIcon, HandshakeIcon, MenuIcon, XIcon } from "lucide-react";
 import { useContext, useEffect, useMemo, useState } from "react";
 import { usePartnerOrganizations } from "@/features/partner-portal/lib/partner-organizations";
 import { SubmissionsView } from "@/features/submissions/components/submissions-view";
+import { isSubmissionType } from "@/features/submissions/lib/submission-types";
 import type {
   SubmissionCategory,
   SubmissionType,
@@ -61,8 +62,7 @@ type Props = {
   pathname?: string;
   organizationId?: string;
   initialProfile?: OrganizationProfile;
-  packageCategories?: SubmissionCategory[];
-  templateCategories?: SubmissionCategory[];
+  categoriesByType?: Partial<Record<SubmissionType, SubmissionCategory[]>>;
 };
 
 /**
@@ -84,8 +84,7 @@ export function OrganizationView({
   pathname,
   organizationId,
   initialProfile,
-  packageCategories = [],
-  templateCategories = [],
+  categoriesByType = {},
 }: Props) {
   const {
     teams: teamOptions,
@@ -110,8 +109,8 @@ export function OrganizationView({
   const segments = pathname?.split("/").filter(Boolean).slice(2) ?? [];
   const isSubmissionEdit = segments[0] === "submissions" && segments.length > 2;
   const editTarget =
-    isSubmissionEdit && segments[1] && segments[2]
-      ? { type: segments[1] as SubmissionType, documentId: segments[2] }
+    isSubmissionEdit && isSubmissionType(segments[1]) && segments[2]
+      ? { type: segments[1], documentId: segments[2] }
       : undefined;
 
   const view: View = isSubmissionEdit
@@ -343,8 +342,7 @@ export function OrganizationView({
               editHrefFor={(type, documentId) =>
                 `${submissionsBase}/${type}/${documentId}/edit`
               }
-              packageCategories={packageCategories}
-              templateCategories={templateCategories}
+              categoriesByType={categoriesByType}
             />
           )}
 

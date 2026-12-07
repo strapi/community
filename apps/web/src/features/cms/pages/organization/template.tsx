@@ -65,8 +65,9 @@ const OrganizationTemplate = ({
   relatedContent,
   communityCta,
 }: Props) => {
-  const { templates, packages } = relatedContent;
-  const noRelatedContent = templates.length === 0 && packages.length === 0;
+  const { templates, packages, skills = [] } = relatedContent;
+  const noRelatedContent =
+    templates.length === 0 && packages.length === 0 && skills.length === 0;
   const defaultTab =
     document.profile?.readme || noRelatedContent ? "about" : "content";
 
@@ -251,6 +252,33 @@ const OrganizationTemplate = ({
                       name={pkg.name!}
                       owner={pkg.owner!}
                       labels={pkg.labels!}
+                    />
+                  ))}
+                </div>
+              </section>
+            )}
+            {skills.length > 0 && (
+              <section className="border-(--color-neutral300) border-l border-r border-b px-4 sm:px-8 lg:px-16 py-6 sm:py-8 lg:py-10 pt-8 sm:pt-12 lg:pt-18">
+                <h2 className="mb-6 sm:mb-10 lg:mb-14 text-[21px] font-semibold text-(--color-primary600)">
+                  Skills
+                </h2>
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                  {skills.map((skill) => (
+                    <ContentCard
+                      key={skill.documentId}
+                      image={{
+                        src: skill.icon
+                          ? cmsImageUrl(skill.icon.url)
+                          : "/skill-fallback-icon.svg",
+                        alt: skill.icon?.alternativeText || "",
+                        size: "S",
+                      }}
+                      description={skill.description ?? ""}
+                      link={skill.url_alias?.[0]?.url_path!}
+                      badge="Skill"
+                      name={skill.name!}
+                      owner={skill.owner!}
+                      labels={skill.labels!}
                     />
                   ))}
                 </div>

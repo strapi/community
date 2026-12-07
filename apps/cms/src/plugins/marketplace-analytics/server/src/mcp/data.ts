@@ -9,6 +9,8 @@ import type { Core, UID } from "@strapi/strapi";
 export const SUBMISSION_TYPES = {
   plugin: "api::package.package",
   template: "api::template.template",
+  showcase: "api::showcase.showcase",
+  skill: "api::skill.skill",
 } as const satisfies Record<string, UID.ContentType>;
 
 export type SubmissionType = keyof typeof SUBMISSION_TYPES;
@@ -75,7 +77,7 @@ export interface SubmissionRow {
 }
 
 /**
- * Every submitted package/template, regardless of publish state. We query the
+ * Every submitted package/template/showcase/skill, regardless of publish state. We query the
  * `draft` version: a submission under review is an unpublished draft, and every
  * document has exactly one draft, so this counts each submission once.
  */

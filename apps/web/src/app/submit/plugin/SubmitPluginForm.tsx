@@ -24,10 +24,13 @@ import {
   type PackageType,
   URL_RE,
 } from "@/features/submit/lib/validation";
-import type { BaseFormFields, FieldErrors } from "@/features/submit/types";
+import type {
+  FieldErrors,
+  RepositoryFormFields,
+} from "@/features/submit/types";
 import { cn } from "@/lib/utils";
 
-interface PluginFormFields extends BaseFormFields {
+interface PluginFormFields extends RepositoryFormFields {
   plugin_name: string;
   package_type: PackageType | "";
   package_location: string;
@@ -281,7 +284,7 @@ export function SubmitPluginForm({
 
       <ReadmeField
         className="mb-5"
-        type="package"
+        source="package registry"
         readme={fields.readme}
         autoSync={fields.readme_auto_sync}
         onReadmeChange={(v) => set("readme", v)}

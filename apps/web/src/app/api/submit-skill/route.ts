@@ -1,0 +1,121 @@
+import { type NextRequest, NextResponse } from "next/server";
+import slugify from "slugify";
+import {
+  isRecaptchaConfigured,
+  verifyRecaptcha,
+} from "@/features/submit/server/recaptcha";
+import {
+  ALLOWED_IMAGE_TYPES,
+  MAX_LOGO_SIZE,
+  parseCategories,
+  readmeFields,
+  str,
+  uploadImageToStrapi,
+} from "@/features/submit/server/strapi";
+
+const LOG = "submit-skill";
+
+export async function POST(req: NextRequest) {
+  let formData: FormData;
+  try {
+    formData = await req.formData();
+  } catch {
+    return NextResponse.json({ error: "Invalid form data." }, { status: 400 });
+  }
+
+  if (isRecaptchaConfigured()) {
+    const token = str(formData.get("recaptcha_token"));
+    if (!token) {
+      return NextResponse.json(
+        { error: "Missing reCAPTCHA token." },
+        { status: 400 },
+      );
+    }
+    try {
+      const { success } = await verifyRecaptcha(token, "submit_skill", LOG);
+      if (!success) {
+        return NextResponse.json(
+          { error: "reCAPTCHA verification failed. Please try again." },
+          { status: 400 },
+        );
+      }
+    } catch (err) {
+      console.error(`[${LOG}] reCAPTCHA error:`, err);
+      return NextResponse.json(
+        { error: "reCAPTCHA service unavailable. Please try again later." },
+        { status: 503 },
+      );
+    }
+  }
+
+  const skill_name = str(formData.get("skill_name"));
+  const description = str(formData.get("description"));
+  const repository_url = str(formData.get("repository_url"));
+  const agreed = formData.get("submitter_agreed_to_terms") === "true";
+  const owner_type_raw = str(formData.get("owner_type"));
+  const owner_id = str(formData.get("owner_id"));
+  const owner_type =
+    owner_type_raw === "plugin::better-auth.organization"
+      ? "plugin::better-auth.organization"
+      : "plugin::better-auth.user";
+
+  const errors: string[] = [];
+  if (!skill_name) errors.push("Skill name is required.");
+  else if (skill_name.length > 50)
+    errors.push("Skill name must be 50 characters or fewer.");
+  if (!description) errors.push("Description is required.");
+  else if (description.length > 100)
+    errors.push("Description must be 100 characters or fewer.");
+  if (!repository_url) errors.push("Repository URL is required.");
+  else if (!/^https?:\/\//i.test(repository_url))
+    errors.push("Repository URL must be a valid https:// URL.");
+  if (owner_type === "plugin::better-auth.organization" && !owner_id)
+    errors.push("Select an organization to submit as.");
+  if (!agreed) errors.push("You must agree to the terms.");
+  if (errors.length > 0) return NextResponse.json({ errors }, { status: 422 });
+
+  let logoFileId: number | null = null;
+  const logoFile = formData.get("logo_file");
+  if (logoFile instanceof File && logoFile.size > 0) {
+    if (!ALLOWED_IMAGE_TYPES.includes(logoFile.type)) {
+      return NextResponse.json(
+        { error: "Logo must be a PNG, JPEG, SVG, or WebP image." },
+        { status: 422 },
+      );
+    }
+    if (logoFile.size > MAX_LOGO_SIZE) {
+      return NextResponse.json(
+        { error: "Logo file must be smaller than 2 MB." },
+        { status: 422 },
+      );
+    }
+    logoFileId = await uploadImageToStrapi(logoFile, LOG);
+    if (!logoFileId) {
+      console.warn(
+        `[${LOG}] Logo upload failed — submission will proceed without logo.`,
+      );
+    }
+  }
+
+  const payload = {
+    name: skill_name,
+    slug: slugify(skill_name!, { lower: true, strict: true }),
+    description,
+    git_repository: repository_url,
+    categories_list: parseCategories(formData.get("categories_list")),
+    ...readmeFields(formData),
+    submission_notes: str(formData.get("submission_notes")),
+    submitter_agreed_to_terms: true,
+    icon: logoFileId,
+    owner_type,
+    owner_id:
+      owner_type === "plugin::better-auth.organization" ? owner_id : null,
+  };
+
+  // The actual creation happens client-side, straight against the CMS
+  // (see features/submit/lib/create-submission.ts) with the caller's own
+  // better-auth session cookie — that's what the CMS checks `owner_id`
+  // against (must be an org the submitter administers), so this route
+  // only shapes the payload; it doesn't itself authorize the owner choice.
+  return NextResponse.json({ success: true, payload }, { status: 200 });
+}
