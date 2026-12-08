@@ -1,5 +1,6 @@
 import type { UID } from "@strapi/strapi";
 import { extractContentTypeName } from "./content-type-name";
+import { getSubmissionType, SUBMISSION_TYPES } from "./submission-types";
 
 export type OwnerType =
   | "plugin::better-auth.user"
@@ -69,23 +70,46 @@ async function deleteMediaById(id: number) {
 }
 
 /**
- * Deletes one package, along with what would otherwise be left orphaned
- * once it's gone: its business/security reviews, its `url_alias` redirect
- * entries, and its icon. Shared by the bulk `deleteOwnedPackages` cascade
+ * Deletes one submitted entry (package/template/showcase/skill), along with
+ * what would otherwise be left orphaned once it's gone: its business review,
+ * security reviews and `url_alias` redirect entries (where the content type
+ * has them), and its image. Shared by the bulk `deleteOwnedContent` cascade
  * below and the single-entry "delete my submission" action
  * (`extensions/better-auth/services/submissions.ts`).
  */
-export async function deleteSingleOwnedPackage(documentId: string) {
-  const entry = await strapi.documents("api::package.package").findOne({
+export async function deleteSingleOwnedEntry(
+  uid: UID.ContentType,
+  documentId: string,
+) {
+  const type = getSubmissionType(uid);
+
+  // The document service is generic over `UID.ContentType`, so populate
+  // keys don't narrow here — the registry guarantees which exist.
+  const documents = strapi.documents(uid) as unknown as {
+    findOne: (
+      params: Record<string, unknown>,
+    ) => Promise<Record<string, unknown> | null>;
+    delete: (params: { documentId: string }) => Promise<unknown>;
+  };
+
+  const entry = (await documents.findOne({
     documentId,
     fields: ["documentId"],
     populate: {
-      icon: { fields: ["id"] },
+      [type.imageField]: { fields: ["id"] },
       business_review: { fields: ["documentId"] },
-      security_reviews: { fields: ["documentId"] },
-      url_alias: { fields: ["documentId"] },
+      ...(type.hasSecurityReviews && {
+        security_reviews: { fields: ["documentId"] },
+      }),
+      ...(type.hasUrlAlias && { url_alias: { fields: ["documentId"] } }),
     },
-  });
+  })) as {
+    documentId: string;
+    business_review?: { documentId: string } | null;
+    security_reviews?: { documentId: string }[] | null;
+    url_alias?: { documentId: string }[] | null;
+    [field: string]: unknown;
+  } | null;
   if (!entry) return;
 
   if (entry.business_review) {
@@ -106,135 +130,17 @@ export async function deleteSingleOwnedPackage(documentId: string) {
       .delete({ documentId: alias.documentId });
   }
 
-  if (entry.icon) await deleteMediaById(entry.icon.id);
+  const image = entry[type.imageField] as { id: number } | null | undefined;
+  if (image) await deleteMediaById(image.id);
 
-  await strapi
-    .documents("api::package.package")
-    .delete({ documentId: entry.documentId });
+  await documents.delete({ documentId: entry.documentId });
 }
 
 /**
- * Deletes every package owned by a user/organization, along with what would
- * otherwise be left orphaned once it's gone — see `deleteSingleOwnedPackage`.
- */
-async function deleteOwnedPackages(
-  ownerId: string | number,
-  ownerType: OwnerType,
-) {
-  const ids = await findOwnedContentIds(
-    "api::package.package",
-    ownerId,
-    ownerType,
-  );
-  if (!ids.length) return;
-
-  const entries = await strapi.documents("api::package.package").findMany({
-    filters: { id: { $in: ids } },
-    fields: ["documentId"],
-  });
-
-  for (const entry of entries) {
-    await deleteSingleOwnedPackage(entry.documentId);
-  }
-}
-
-/** Same as `deleteSingleOwnedPackage`, for templates (whose media field is `preview_image`). */
-export async function deleteSingleOwnedTemplate(documentId: string) {
-  const entry = await strapi.documents("api::template.template").findOne({
-    documentId,
-    fields: ["documentId"],
-    populate: {
-      preview_image: { fields: ["id"] },
-      business_review: { fields: ["documentId"] },
-      security_reviews: { fields: ["documentId"] },
-      url_alias: { fields: ["documentId"] },
-    },
-  });
-  if (!entry) return;
-
-  if (entry.business_review) {
-    await strapi
-      .documents("plugin::moderation.business-review")
-      .delete({ documentId: entry.business_review.documentId });
-  }
-
-  for (const review of entry.security_reviews ?? []) {
-    await strapi
-      .documents("plugin::moderation.security-review")
-      .delete({ documentId: review.documentId });
-  }
-
-  for (const alias of entry.url_alias ?? []) {
-    await strapi
-      .documents("plugin::webtools.url-alias")
-      .delete({ documentId: alias.documentId });
-  }
-
-  if (entry.preview_image) await deleteMediaById(entry.preview_image.id);
-
-  await strapi
-    .documents("api::template.template")
-    .delete({ documentId: entry.documentId });
-}
-
-/** Same as `deleteOwnedPackages`, for templates. */
-async function deleteOwnedTemplates(
-  ownerId: string | number,
-  ownerType: OwnerType,
-) {
-  const ids = await findOwnedContentIds(
-    "api::template.template",
-    ownerId,
-    ownerType,
-  );
-  if (!ids.length) return;
-
-  const entries = await strapi.documents("api::template.template").findMany({
-    filters: { id: { $in: ids } },
-    fields: ["documentId"],
-  });
-
-  for (const entry of entries) {
-    await deleteSingleOwnedTemplate(entry.documentId);
-  }
-}
-
-/**
- * Same idea, for showcases — no `business_review`/`security_reviews`/
- * `url_alias` on this content type (webtools is disabled for it), just the
- * entry and its `image`.
- */
-async function deleteOwnedShowcases(
-  ownerId: string | number,
-  ownerType: OwnerType,
-) {
-  const ids = await findOwnedContentIds(
-    "api::showcase.showcase",
-    ownerId,
-    ownerType,
-  );
-  if (!ids.length) return;
-
-  const entries = await strapi.documents("api::showcase.showcase").findMany({
-    filters: { id: { $in: ids } },
-    fields: ["documentId"],
-    populate: { image: { fields: ["id"] } },
-  });
-
-  for (const entry of entries) {
-    if (entry.image) await deleteMediaById(entry.image.id);
-
-    await strapi
-      .documents("api::showcase.showcase")
-      .delete({ documentId: entry.documentId });
-  }
-}
-
-/**
- * Deletes every package/template/showcase owned by a user or organization,
- * along with everything that would otherwise be left orphaned once the
- * entry itself is gone. Used by both `cascadeDeleteOrganization` and
- * `cascadeDeleteUser`.
+ * Deletes every package/template/showcase/skill owned by a user or
+ * organization, along with everything that would otherwise be left
+ * orphaned once the entry itself is gone (see `deleteSingleOwnedEntry`).
+ * Used by both `cascadeDeleteOrganization` and `cascadeDeleteUser`.
  */
 export async function deleteOwnedContent({
   ownerId,
@@ -243,9 +149,19 @@ export async function deleteOwnedContent({
   ownerId: string | number;
   ownerType: OwnerType;
 }) {
-  await deleteOwnedPackages(ownerId, ownerType);
-  await deleteOwnedTemplates(ownerId, ownerType);
-  await deleteOwnedShowcases(ownerId, ownerType);
+  for (const { uid } of SUBMISSION_TYPES) {
+    const ids = await findOwnedContentIds(uid, ownerId, ownerType);
+    if (!ids.length) continue;
+
+    const entries = await strapi.documents(uid).findMany({
+      filters: { id: { $in: ids } },
+      fields: ["documentId"],
+    });
+
+    for (const entry of entries) {
+      await deleteSingleOwnedEntry(uid, entry.documentId);
+    }
+  }
 }
 
 /**
@@ -323,17 +239,15 @@ export async function deleteOrganizationProfileAndLogo(
 }
 
 /**
- * Removes `userId` from the `maintainers` list of any package/template they
+ * Removes `userId` from the `maintainers` list of any package/template/skill they
  * don't own but still maintain — content itself is left untouched. Uses the
  * lower-level `strapi.db.query` (rather than the document service) since it
  * takes plain relation ids directly, mirroring `relinkOrganizationLogo`'s
  * own relation-array update in `lib/auth.ts`.
  */
 async function stripMaintainer(userId: string | number) {
-  for (const uid of [
-    "api::package.package",
-    "api::template.template",
-  ] as const) {
+  for (const { uid, hasMaintainers } of SUBMISSION_TYPES) {
+    if (!hasMaintainers) continue;
     const entries: { id: number }[] = await strapi.db.query(uid).findMany({
       where: { maintainers: { id: userId } },
       select: ["id"],

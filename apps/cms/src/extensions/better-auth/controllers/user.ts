@@ -51,7 +51,7 @@ export default factories.createCoreController(
 
       const service = getPluginService("user");
 
-      const [packages, templates] = await Promise.all([
+      const [packages, templates, skills] = await Promise.all([
         service.getRelatedContent({
           organizationId: id,
           uid: "api::package.package",
@@ -60,6 +60,11 @@ export default factories.createCoreController(
         service.getRelatedContent({
           organizationId: id,
           uid: "api::template.template",
+          query: ctx.query,
+        }),
+        service.getRelatedContent({
+          organizationId: id,
+          uid: "api::skill.skill",
           query: ctx.query,
         }),
       ]);
@@ -75,6 +80,10 @@ export default factories.createCoreController(
         templates: await strapi.contentAPI.sanitize.output(
           templates,
           strapi.getModel("api::template.template"),
+        ),
+        skills: await strapi.contentAPI.sanitize.output(
+          skills,
+          strapi.getModel("api::skill.skill"),
         ),
       };
     },

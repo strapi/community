@@ -2,6 +2,7 @@ const SUPPORTED = [
   "api::package.package",
   "api::template.template",
   "api::showcase.showcase",
+  "api::skill.skill",
 ];
 
 export default ({ strapi }) => ({

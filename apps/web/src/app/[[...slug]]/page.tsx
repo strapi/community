@@ -23,6 +23,7 @@ import {
   RoadmapItemPage,
   roadmapItemMetadata,
 } from "@/features/cms/pages/roadmap-item";
+import { SkillPage, skillMetadata } from "@/features/cms/pages/skill";
 import { TemplatePage, templateMetadata } from "@/features/cms/pages/template";
 import {
   TemplateCategoryPage,
@@ -57,6 +58,9 @@ const renderPage = (
     }
     case "api::template.template": {
       return <TemplatePage documentId={page.documentId} path={path} />;
+    }
+    case "api::skill.skill": {
+      return <SkillPage documentId={page.documentId} path={path} />;
     }
     case "api::overview-page.overview-page": {
       return <OverviewPage documentId={page.documentId} path={path} />;
@@ -124,6 +128,9 @@ const resolveMetadata = (
     }
     case "api::template.template": {
       return templateMetadata(page.documentId);
+    }
+    case "api::skill.skill": {
+      return skillMetadata(page.documentId);
     }
     case "api::overview-page.overview-page": {
       return overviewPageMetadata(page.documentId);

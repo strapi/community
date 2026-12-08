@@ -11,6 +11,9 @@
  * when the URL is not an npm URL the fallback is skipped and the repo check stands alone.
  */
 
+import { getSkillRepo } from "../../../../package-info/server/src/services/get-skill-repo";
+import { checkLink } from "../../../../roadmap-sync/server/src/services/links";
+
 // ---------------------------------------------------------------------------
 // URL / provider helpers
 // ---------------------------------------------------------------------------
@@ -232,6 +235,113 @@ async function checkReadmeExists(gitRepository) {
 }
 
 // ---------------------------------------------------------------------------
+// Check: the repository holds agent skills
+// ---------------------------------------------------------------------------
+
+/**
+ * A skill listing is a repository holding one or more skills, so this looks
+ * for every SKILL.md in it (or under the folder a tree URL links) — at the
+ * root, in skills/<name>/, .claude/skills/<name>/, and so on. Passes when at
+ * least one has the `name` and `description` agents need; SKILL.md files
+ * without them are listed in the message for the moderator.
+ *
+ * The skills it finds (and the readme) are also written onto the draft via
+ * `entityPatch`, so the moderator — and, once published, the listing page —
+ * see them without waiting for the stats sync.
+ */
+async function checkSkillMdExists(gitRepository) {
+  if (!gitRepository) {
+    return { passed: false, message: "No repository URL submitted." };
+  }
+
+  let repo: Awaited<ReturnType<typeof getSkillRepo>>;
+  try {
+    repo = await getSkillRepo(String(gitRepository));
+  } catch (err) {
+    return { passed: null, message: `Skill lookup failed: ${err.message}` };
+  }
+
+  if (!repo) {
+    const info = parseRepoInfo(gitRepository);
+    if (!info || info.provider === "unknown") {
+      return {
+        passed: null,
+        skipped: true,
+        message: "Unsupported provider; manual check required.",
+      };
+    }
+    return {
+      passed: false,
+      message: "Repository or branch not found (or not public).",
+    };
+  }
+
+  const truncated = repo.truncated
+    ? " The repository is too large to list completely; some skills may be missing."
+    : "";
+  const skipped = repo.invalid.length
+    ? ` Skipped ${repo.invalid.length} unusable SKILL.md: ${repo.invalid
+        .map((i) => `${i.path} (${i.error})`)
+        .join("; ")}.`
+    : "";
+
+  if (repo.skills.length === 0) {
+    return {
+      passed: false,
+      message: repo.invalid.length
+        ? `No usable skills found.${skipped}${truncated}`
+        : `No SKILL.md found in the ${
+            /\/(tree|blob)\//.test(String(gitRepository))
+              ? "linked folder"
+              : "repository"
+          }.${truncated}`,
+    };
+  }
+
+  const names = repo.skills.map((s) => s.name).join(", ");
+  return {
+    passed: true,
+    message: `Found ${repo.skills.length} skill${
+      repo.skills.length === 1 ? "" : "s"
+    }: ${names}.${skipped}${truncated}`,
+    entityPatch: {
+      skills: repo.skills,
+      ...(repo.readme ? { readme: repo.readme } : {}),
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Check: live URL is reachable (showcases)
+// ---------------------------------------------------------------------------
+
+/**
+ * Status-only probe of the submitted site. Delegates to the roadmap link
+ * checker, which is hardened against SSRF (the URL is user input): private
+ * and reserved addresses are refused at DNS-lookup time, every redirect hop
+ * is re-checked, and only ports 80/443 are allowed.
+ */
+async function checkUrlReachable(liveUrl) {
+  if (!liveUrl) return { passed: false, message: "No live URL submitted." };
+
+  const result = await checkLink(String(liveUrl).trim());
+  const detail = result.httpStatus
+    ? `responded ${result.httpStatus}`
+    : (result.error ?? "could not be checked");
+
+  if (result.result === "ok") {
+    return { passed: true, message: `Live URL ${detail}.` };
+  }
+  if (result.result === "broken") {
+    return { passed: false, message: `Live URL is broken: ${detail}.` };
+  }
+  return {
+    passed: null,
+    message: `Live URL could not be verified (${detail}); check manually.`,
+  };
+}
+
+// ---------------------------------------------------------------------------
 // Fetch package.json (provider-aware)
 // ---------------------------------------------------------------------------
 
@@ -378,15 +488,24 @@ type CheckFn = () => Promise<{
   skipped?: boolean;
   message: string;
   detail?: unknown;
+  /**
+   * Fields the check derived for the submitted entry (e.g. the skills found
+   * in a repo). Applied to the draft by `runChecksAsync`, not stored with
+   * the results.
+   */
+  entityPatch?: Record<string, unknown>;
 }>;
 
 async function runAutomatedChecks({
   repository_url,
   package_location,
+  live_url,
   enabledChecks,
 }: {
   repository_url?: string;
   package_location?: string;
+  /** Public URL of the submitted site (showcases). */
+  live_url?: string;
   enabledChecks?: string[];
 }) {
   const npmPackageName = extractNpmNameFromLocation(package_location);
@@ -396,6 +515,8 @@ async function runAutomatedChecks({
     readme_exists: () => checkReadmeExists(repository_url),
     mit_license: () => checkMitLicense(repository_url, npmPackageName),
     strapi_peer_dep: () => checkStrapiPeerDep(repository_url, npmPackageName),
+    skill_md_exists: () => checkSkillMdExists(repository_url),
+    url_reachable: () => checkUrlReachable(live_url),
     enterprise_competition: () =>
       Promise.resolve({
         passed: null as null,

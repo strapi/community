@@ -12,6 +12,7 @@
             { "type": "contentType", "uid": "api::template.template" },
             { "type": "contentType", "uid": "api::integration.integration" },
             { "type": "contentType", "uid": "api::showcase.showcase" },
+            { "type": "contentType", "uid": "api::skill.skill" },
             { "type": "contentType", "uid": "api::recipe.recipe" }
           ]
         },
@@ -35,6 +36,10 @@
             {
               "type": "contentType",
               "uid": "api::showcase-category.showcase-category"
+            },
+            {
+              "type": "contentType",
+              "uid": "api::skill-category.skill-category"
             },
             { "type": "contentType", "uid": "api::category.category" },
             { "type": "contentType", "uid": "api::tech-stack.tech-stack" },

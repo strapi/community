@@ -21,6 +21,7 @@ import {
   updateSubmission,
   uploadSubmissionImage,
 } from "../../lib/submission-edit";
+import { SUBMISSION_TYPE_CONFIG } from "../../lib/submission-types";
 import type {
   SubmissionCategory,
   SubmissionDetail,
@@ -46,11 +47,6 @@ import { DangerZone } from "./danger-zone";
 // the import above, the `maintainers` state, its load/save lines, and the
 // JSX block below together (and re-add the whitelist entries) to re-enable.
 
-const READ_ONLY_COPY: Record<SubmissionType, string> = {
-  package: "We do not support updating this at the moment.",
-  template: "We do not support updating this at the moment.",
-};
-
 function BackLink({ href }: { href: string }) {
   return (
     <Link
@@ -63,7 +59,7 @@ function BackLink({ href }: { href: string }) {
   );
 }
 
-/** Links to the live public marketplace page — `null` until it's been approved and published. */
+/** Links to the live public page — `null` until it's been approved and published (and always for showcases, which have no page). */
 function ViewPageLink({ url }: { url: string | null }) {
   if (!url) return null;
 
@@ -97,7 +93,7 @@ export function SubmissionEditForm({
   const [values, setValues] = useState<SubmissionFormValues>({
     name: "",
     description: "",
-    preview_link: "",
+    link: "",
   });
   const [readme, setReadme] = useState("");
   const [readmeAutoSync, setReadmeAutoSync] = useState(true);
@@ -124,7 +120,7 @@ export function SubmissionEditForm({
       setValues({
         name: fetched.name ?? "",
         description: fetched.description ?? "",
-        preview_link: fetched.preview_link ?? "",
+        link: fetched.link ?? "",
       });
       setReadme(fetched.readme ?? "");
       // Syncing is the default — `readme_auto_sync` is `null` for anything
@@ -163,14 +159,14 @@ export function SubmissionEditForm({
     );
   }
 
+  const config = SUBMISSION_TYPE_CONFIG[type];
   const isOwner = detail.isOwner;
   // Entries predating the moderation workflow have no `overall_status`
   // at all — those stay editable rather than being permanently locked out.
   const isEditable =
     !detail.overall_status || detail.overall_status === "approved";
   const errors = validateSubmissionForm(type, values);
-  const currentImageUrl =
-    type === "package" ? detail.icon?.url : detail.preview_image?.url;
+  const currentImageUrl = detail.image?.url;
 
   const markTouched = (name: keyof SubmissionFormValues) =>
     setTouched((prev) => ({ ...prev, [name]: true }));
@@ -181,7 +177,7 @@ export function SubmissionEditForm({
 
     if (Object.keys(errors).length > 0) {
       setSubmitAttempted(true);
-      setTouched({ name: true, description: true, preview_link: true });
+      setTouched({ name: true, description: true, link: true });
       return;
     }
 
@@ -197,16 +193,7 @@ export function SubmissionEditForm({
       // The core `update` route's response below doesn't populate media
       // relations, so reflect the new image immediately here rather than
       // waiting on a reload to show it.
-      setDetail((prev) =>
-        prev
-          ? {
-              ...prev,
-              ...(type === "package"
-                ? { icon: { url } }
-                : { preview_image: { url } }),
-            }
-          : prev,
-      );
+      setDetail((prev) => (prev ? { ...prev, image: { url } } : prev));
     }
 
     const updated = await updateSubmission(type, documentId, {
@@ -216,7 +203,7 @@ export function SubmissionEditForm({
       // maintainers: maintainers.map((maintainer) => maintainer.documentId),
       readme,
       readme_auto_sync: readmeAutoSync,
-      ...(type === "template" && { preview_link: values.preview_link.trim() }),
+      ...(config.link && { link: values.link.trim() }),
     });
 
     setSubmitting(false);
@@ -238,8 +225,8 @@ export function SubmissionEditForm({
 
       {!isOwner && (
         <div className="rounded-md border border-(--color-neutral150) bg-(--color-neutral100) px-4 py-3 text-sm text-(--color-neutral700)">
-          You don't own this {type} (or manage its owning organization), so
-          these fields are read-only.
+          You don't own this {config.noun} (or manage its owning organization),
+          so these fields are read-only.
         </div>
       )}
 
@@ -279,7 +266,7 @@ export function SubmissionEditForm({
 
         <div className="flex flex-col gap-1.5">
           <div className="flex items-center justify-between">
-            <Label htmlFor="description" required={type === "package"}>
+            <Label htmlFor="description" required={config.descriptionRequired}>
               Description
             </Label>
             <span
@@ -308,9 +295,7 @@ export function SubmissionEditForm({
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="image_file">
-            {type === "package" ? "Logo" : "Preview image"}
-          </Label>
+          <Label htmlFor="image_file">{config.imageLabel}</Label>
           <div className="flex items-start gap-4">
             {!logoFile && currentImageUrl && (
               <Image
@@ -341,29 +326,28 @@ export function SubmissionEditForm({
           </div>
         </div>
 
-        {type === "template" && (
+        {config.link && (
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="preview_link">Preview URL</Label>
+            <Label htmlFor="link" required={config.link.required}>
+              {config.link.label}
+            </Label>
             <Input
-              id="preview_link"
-              value={values.preview_link}
+              id="link"
+              value={values.link}
               disabled={disabled}
               placeholder="https://example.com"
               onChange={(e) =>
-                setValues((prev) => ({
-                  ...prev,
-                  preview_link: e.target.value,
-                }))
+                setValues((prev) => ({ ...prev, link: e.target.value }))
               }
-              onBlur={() => markTouched("preview_link")}
+              onBlur={() => markTouched("link")}
               className={
-                (touched.preview_link || submitAttempted) && errors.preview_link
+                (touched.link || submitAttempted) && errors.link
                   ? "border-red-400"
                   : ""
               }
             />
-            {(touched.preview_link || submitAttempted) && (
-              <FieldError message={errors.preview_link} />
+            {(touched.link || submitAttempted) && (
+              <FieldError message={errors.link} />
             )}
           </div>
         )}
@@ -394,42 +378,56 @@ export function SubmissionEditForm({
         </div>
         */}
 
-        <SectionDivider label="Readme" />
+        {config.readmeSource && (
+          <>
+            <SectionDivider label="Readme" />
 
-        <ReadmeField
-          type={type}
-          readme={readme}
-          autoSync={readmeAutoSync}
-          onReadmeChange={setReadme}
-          onAutoSyncChange={setReadmeAutoSync}
-          disabled={disabled}
-        />
-
-        <SectionDivider label="Registry & repository" />
-
-        <p className="text-xs text-(--color-neutral600)">
-          {READ_ONLY_COPY[type]}
-        </p>
-
-        {type === "package" && (
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="package_location">Registry location</Label>
-            <Input
-              id="package_location"
-              value={detail.package_location ?? ""}
-              disabled
+            <ReadmeField
+              source={config.readmeSource}
+              readme={readme}
+              autoSync={readmeAutoSync}
+              onReadmeChange={setReadme}
+              onAutoSyncChange={setReadmeAutoSync}
+              disabled={disabled}
             />
-          </div>
+          </>
         )}
 
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="git_repository">Git repository</Label>
-          <Input
-            id="git_repository"
-            value={detail.git_repository ?? ""}
-            disabled
-          />
-        </div>
+        {config.hasRepository && (
+          <>
+            <SectionDivider
+              label={
+                config.hasPackageLocation
+                  ? "Registry & repository"
+                  : "Repository"
+              }
+            />
+
+            <p className="text-xs text-(--color-neutral600)">
+              We do not support updating this at the moment.
+            </p>
+
+            {config.hasPackageLocation && (
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="package_location">Registry location</Label>
+                <Input
+                  id="package_location"
+                  value={detail.package_location ?? ""}
+                  disabled
+                />
+              </div>
+            )}
+
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="git_repository">Git repository</Label>
+              <Input
+                id="git_repository"
+                value={detail.git_repository ?? ""}
+                disabled
+              />
+            </div>
+          </>
+        )}
 
         {isOwner && (
           <div className="flex justify-end">

@@ -1,12 +1,13 @@
 import { getGitStars } from "../services/get-git-stars";
 import { getPackageInfo } from "../services/get-package-info";
 import { getReadme } from "../services/get-readme";
+import { getSkillRepo } from "../services/get-skill-repo";
 
 export async function syncStats(): Promise<{
   updated: number;
   failed: number;
 }> {
-  const [packages, templates] = await Promise.all([
+  const [packages, templates, skills] = await Promise.all([
     strapi.documents("api::package.package").findMany({
       status: "published",
       fields: [
@@ -26,6 +27,18 @@ export async function syncStats(): Promise<{
         "stars",
         "readme",
         "readme_auto_sync",
+      ],
+      pagination: { pageSize: 500 },
+    }),
+    strapi.documents("api::skill.skill").findMany({
+      status: "published",
+      fields: [
+        "documentId",
+        "git_repository",
+        "stars",
+        "readme",
+        "readme_auto_sync",
+        "skills",
       ],
       pagination: { pageSize: 500 },
     }),
@@ -105,6 +118,50 @@ export async function syncStats(): Promise<{
       failed++;
       strapi.log.error(
         `[package-info] Failed to sync template ${template.git_repository}: ${err}`,
+      );
+    }
+  }
+
+  // Same as templates, plus the list of skills in the repo. The readme is
+  // the SKILL.md of a single-skill repo, else the repo/folder README.
+  for (const skill of skills) {
+    if (!skill.git_repository) continue;
+
+    try {
+      const [stars, repo] = await Promise.all([
+        getGitStars(skill.git_repository),
+        getSkillRepo(skill.git_repository),
+      ]);
+
+      const patch: Record<string, unknown> = {};
+      if (stars !== null && stars !== skill.stars) patch.stars = stars;
+      // An empty result is more likely a moved repo or a bad API day than a
+      // repo that dropped all its skills — keep the last known list.
+      if (
+        repo?.skills.length &&
+        JSON.stringify(repo.skills) !== JSON.stringify(skill.skills)
+      )
+        patch.skills = repo.skills;
+      if (
+        skill.readme_auto_sync !== false &&
+        repo?.readme &&
+        repo.readme !== skill.readme
+      )
+        patch.readme = repo.readme;
+
+      if (Object.keys(patch).length === 0) continue;
+
+      await strapi.documents("api::skill.skill").update({
+        status: "published",
+        documentId: skill.documentId,
+        data: patch,
+      });
+
+      updated++;
+    } catch (err) {
+      failed++;
+      strapi.log.error(
+        `[package-info] Failed to sync skill ${skill.git_repository}: ${err}`,
       );
     }
   }

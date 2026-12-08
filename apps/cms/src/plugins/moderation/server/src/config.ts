@@ -11,6 +11,15 @@ export interface ModerationContentTypeConfig {
   pluralName: string;
   /** Label shown in the admin UI tab */
   label?: string;
+  /** Schema field holding the human-readable name (defaults to "name") */
+  nameField?: string;
+  /** Schema field holding the public URL of the submitted site, if any */
+  liveUrlField?: string;
+  /**
+   * Website path linked from the "approved" email when the type has no
+   * page of its own (no webtools `url_alias`), e.g. "/showcases".
+   */
+  listingPath?: string;
   /** UID of the category content type used to resolve categories_list strings */
   categoryUid?: string;
   /** Default entity field values set on every new submission */

@@ -1,24 +1,22 @@
 /**
  * submissions service — backs the web app's "Submissions" settings tab
- * (list/transfer/delete of packages & templates a user or organization
- * owns; plain field edits go through the core package/template `update`
+ * (list/transfer/delete of the packages, templates, showcases and skills
+ * a user or organization owns; plain field edits go through each type's core `update`
  * routes instead — see their controller overrides).
  */
 
 import type { UID } from "@strapi/strapi";
 import {
-  deleteSingleOwnedPackage,
-  deleteSingleOwnedTemplate,
+  deleteSingleOwnedEntry,
   findOwnedContentIds,
+  getSubmissionType,
+  mapSubmissionTypes,
   type OwnerType,
 } from "../utils";
 
-const PACKAGE_UID: UID.ContentType = "api::package.package";
-const TEMPLATE_UID: UID.ContentType = "api::template.template";
-
-/** The list view's thumbnail — `icon` for packages, `preview_image` for templates. */
+/** The list view's thumbnail — `icon`, `preview_image` or `image`, per type. */
 function imagePopulate(uid: UID.ContentType): Record<string, unknown> {
-  return uid === PACKAGE_UID ? { icon: true } : { preview_image: true };
+  return { [getSubmissionType(uid).imageField]: true };
 }
 
 type SubmissionRow = Record<string, unknown> & { isOwner: boolean };
@@ -69,43 +67,24 @@ export default ({ strapi }) => ({
    * `GET /users/:id/related-content` route.
    */
   async getUserSubmissions(userId: string | number) {
-    const [ownedPackageIds, ownedTemplateIds] = await Promise.all([
-      findOwnedContentIds(PACKAGE_UID, userId, "plugin::better-auth.user"),
-      findOwnedContentIds(TEMPLATE_UID, userId, "plugin::better-auth.user"),
-    ]);
-
-    const [
-      ownedPackages,
-      ownedTemplates,
-      maintainedPackages,
-      maintainedTemplates,
-    ] = await Promise.all([
-      findRowsByIds(PACKAGE_UID, ownedPackageIds),
-      findRowsByIds(TEMPLATE_UID, ownedTemplateIds),
-      strapi.documents(PACKAGE_UID).findMany({
-        status: "draft",
-        filters: { maintainers: { id: { $eq: userId } } },
-        populate: imagePopulate(PACKAGE_UID),
-      }),
-      strapi.documents(TEMPLATE_UID).findMany({
-        status: "draft",
-        filters: { maintainers: { id: { $eq: userId } } },
-        populate: imagePopulate(TEMPLATE_UID),
-      }),
-    ]);
-
-    return {
-      packages: mergeOwnedAndMaintained(
-        ownedPackageIds,
-        ownedPackages,
-        maintainedPackages,
-      ),
-      templates: mergeOwnedAndMaintained(
-        ownedTemplateIds,
-        ownedTemplates,
-        maintainedTemplates,
-      ),
-    };
+    return mapSubmissionTypes(async ({ uid, hasMaintainers }) => {
+      const ownedIds = await findOwnedContentIds(
+        uid,
+        userId,
+        "plugin::better-auth.user",
+      );
+      const [owned, maintained] = await Promise.all([
+        findRowsByIds(uid, ownedIds),
+        hasMaintainers
+          ? strapi.documents(uid).findMany({
+              status: "draft",
+              filters: { maintainers: { id: { $eq: userId } } },
+              populate: imagePopulate(uid),
+            })
+          : Promise.resolve([]),
+      ]);
+      return mergeOwnedAndMaintained(ownedIds, owned, maintained);
+    });
   },
 
   /**
@@ -114,28 +93,19 @@ export default ({ strapi }) => ({
    * property here — the controller tags every row with the same
    * `isOwner` after this returns (see `organizationMine` in
    * `controllers/submissions.ts`), since it depends on the caller's own
-   * role in this one org, not on anything per-package/template.
+   * role in this one org, not on anything per-entry.
    */
   async getOrganizationSubmissions(organizationId: string | number) {
-    const [packageIds, templateIds] = await Promise.all([
-      findOwnedContentIds(
-        PACKAGE_UID,
-        organizationId,
-        "plugin::better-auth.organization",
+    return mapSubmissionTypes(async ({ uid }) =>
+      findRowsByIds(
+        uid,
+        await findOwnedContentIds(
+          uid,
+          organizationId,
+          "plugin::better-auth.organization",
+        ),
       ),
-      findOwnedContentIds(
-        TEMPLATE_UID,
-        organizationId,
-        "plugin::better-auth.organization",
-      ),
-    ]);
-
-    const [packages, templates] = await Promise.all([
-      findRowsByIds(PACKAGE_UID, packageIds),
-      findRowsByIds(TEMPLATE_UID, templateIds),
-    ]);
-
-    return { packages, templates };
+    );
   },
 
   /**
@@ -183,11 +153,9 @@ export default ({ strapi }) => ({
     return ownerEntity;
   },
 
-  /** Deletes one owned package/template — see `deleteSingleOwned{Package,Template}`. */
+  /** Deletes one owned submission — see `deleteSingleOwnedEntry`. */
   async deleteSubmission(uid: UID.ContentType, documentId: string) {
-    if (uid === PACKAGE_UID) return deleteSingleOwnedPackage(documentId);
-    if (uid === TEMPLATE_UID) return deleteSingleOwnedTemplate(documentId);
-    throw new Error(`Unsupported content type: ${uid}`);
+    return deleteSingleOwnedEntry(uid, documentId);
   },
 
   /**

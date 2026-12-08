@@ -7,7 +7,7 @@
     "displayName": "Showcases"
   },
   "options": {
-    "draftAndPublish": false
+    "draftAndPublish": true
   },
   "pluginOptions": {
     "webtools": {
@@ -30,7 +30,7 @@
     "image": {
       "type": "media",
       "multiple": false,
-      "required": false,
+      "required": true,
       "allowedTypes": ["images"]
     },
     "template": {
@@ -65,6 +65,32 @@
       "type": "relation",
       "relation": "oneToMany",
       "target": "api::tech-stack.tech-stack"
+    },
+    "business_review": {
+      "type": "relation",
+      "relation": "oneToOne",
+      "target": "plugin::moderation.business-review"
+    },
+    "overall_status": {
+      "type": "enumeration",
+      "enum": [
+        "submitted",
+        "under_review",
+        "changes_requested",
+        "rejected",
+        "approved"
+      ]
+    },
+    "submitter_ip": {
+      "type": "string",
+      "private": true
+    },
+    "submitter_agreed_to_terms": {
+      "type": "boolean",
+      "default": false
+    },
+    "submission_notes": {
+      "type": "text"
     }
   }
 }

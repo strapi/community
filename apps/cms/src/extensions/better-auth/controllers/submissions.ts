@@ -9,7 +9,10 @@ import {
   getPluginService,
   hasOrganizationUpdatePermission,
   isOrganizationMember,
+  mapSubmissionTypes,
   type OwnerType,
+  SUBMISSION_TYPES,
+  type SubmissionTypeConfig,
   sanitizeIfSvg,
 } from "../utils";
 
@@ -74,18 +77,23 @@ async function resolveIsOwner(
  * just an owner/admin. Only the owner can actually save changes
  * (enforced separately by `is-content-owner` on the write routes).
  */
-async function getSubmission(
-  ctx,
-  uid: UID.ContentType,
-  populate: Record<string, unknown>,
-) {
+async function getSubmission(ctx, type: SubmissionTypeConfig) {
+  const { uid } = type;
   const session = ctx.state.betterAuthSession;
   const { documentId } = ctx.params;
+  // Keys vary per type, so this can't narrow to `uid`'s populate shape.
+  const populate: Record<string, unknown> = {
+    categories: true,
+    [type.imageField]: true,
+    ...(type.hasMaintainers && {
+      maintainers: { fields: ["documentId", "name", "image"] },
+    }),
+  };
 
   const entry = (await strapi.documents(uid).findOne({
     documentId,
     status: "draft",
-    populate,
+    populate: populate as never,
   })) as PopulatedEntry | null;
   if (!entry) return ctx.notFound();
 
@@ -111,20 +119,27 @@ async function getSubmission(
   // no page) yet. `url_alias` is set by strapi-plugin-webtools and is the
   // only reliable source for this path (see every other package/template
   // link in the web app — none of them hand-build the URL).
-  // `url_alias` only type-checks against a literal draftAndPublish uid —
-  // `uid` here is the broader `UID.ContentType` union, but at runtime
-  // it's always one of the two content types below, both of which have it.
-  const published = (await strapi
-    .documents(uid as "api::package.package" | "api::template.template")
-    .findOne({
-      documentId,
-      status: "published",
-      fields: ["documentId"],
-      populate: { url_alias: { fields: ["url_path"] } },
-    })) as { url_alias?: { url_path?: string | null }[] | null } | null;
-  const url = published?.url_alias?.[0]?.url_path ?? null;
+  let url: string | null = null;
+  if (type.hasUrlAlias) {
+    // `url_alias` only type-checks against a literal content type uid.
+    const published = (await strapi
+      .documents(uid as "api::package.package")
+      .findOne({
+        documentId,
+        status: "published",
+        fields: ["documentId"],
+        populate: { url_alias: { fields: ["url_path"] } },
+      })) as { url_alias?: { url_path?: string | null }[] | null } | null;
+    url = published?.url_alias?.[0]?.url_path ?? null;
+  }
 
-  ctx.body = { ...(await sanitizeEntries(entry, uid)), isOwner, url };
+  // Types without a page (showcases) have a `url` *field* of their own —
+  // the submitted site — which this must not overwrite.
+  ctx.body = {
+    ...(await sanitizeEntries(entry, uid)),
+    isOwner,
+    ...(type.hasUrlAlias && { url }),
+  };
 }
 
 /**
@@ -171,11 +186,8 @@ async function canEdit(ctx, uid: UID.ContentType) {
  * and republishes immediately if the entry was already live — same
  * reasoning as the package/template controllers' `update` override.
  */
-async function uploadImage(
-  ctx,
-  uid: UID.ContentType,
-  field: "icon" | "preview_image",
-) {
+async function uploadImage(ctx, type: SubmissionTypeConfig) {
+  const { uid, imageField: field } = type;
   const entry = ctx.state.contentEntry as ContentEntry;
 
   // Same approved-only gate as the package/template `update` overrides.
@@ -246,16 +258,16 @@ async function uploadImage(
   if (published) {
     // `.publish()` only type-checks against a literal draftAndPublish uid —
     // `uid` here is the broader `UID.ContentType` union, but at runtime
-    // it's always one of the two content types below.
+    // it's always a draftAndPublish submission type.
     await strapi
-      .documents(uid as "api::package.package" | "api::template.template")
+      .documents(uid as "api::package.package")
       .publish({ documentId: entry.documentId });
   }
 
   ctx.body = { url: uploadedFile.url };
 }
 
-/** Shared by `transferPackage`/`transferTemplate`. */
+/** Shared by the per-type `transfer*` actions. */
 async function transferContent(ctx, uid: UID.ContentType) {
   const { documentId } = ctx.params;
   const { ownerDocumentId, ownerType } = (ctx.request.body ?? {}) as {
@@ -286,21 +298,57 @@ async function transferContent(ctx, uid: UID.ContentType) {
   }
 }
 
+const capitalize = (value: string) =>
+  value.charAt(0).toUpperCase() + value.slice(1);
+
+/**
+ * Per-type actions, generated from `SUBMISSION_TYPES` — e.g. `getSkill`,
+ * `canEditSkill`, `uploadSkillImage`, `transferSkill`, `deleteSkill`. The
+ * matching routes are generated from the same list in
+ * `routes/submissions.ts`.
+ */
+const perTypeActions = Object.fromEntries(
+  SUBMISSION_TYPES.flatMap((type) => {
+    const name = capitalize(type.key);
+    return [
+      /** GET /<plural>/:documentId/submission — the edit form's data source. */
+      [`get${name}`, (ctx) => getSubmission(ctx, type)],
+      /** GET /<plural>/:documentId/can-edit — the public page's "Edit" button. */
+      [`canEdit${name}`, (ctx) => canEdit(ctx, type.uid)],
+      /** POST /<plural>/:documentId/<imageRoute> */
+      [`upload${name}Image`, (ctx) => uploadImage(ctx, type)],
+      /** POST /<plural>/:documentId/transfer (route currently disabled) */
+      [`transfer${name}`, (ctx) => transferContent(ctx, type.uid)],
+      /** DELETE /<plural>/:documentId/submission */
+      [
+        `delete${name}`,
+        async (ctx) => {
+          await getPluginService("submissions").deleteSubmission(
+            type.uid,
+            ctx.params.documentId,
+          );
+          ctx.body = { success: true };
+        },
+      ],
+    ];
+  }),
+);
+
 export default () => ({
   /**
    * GET /users/me/submissions — the web app's personal "Submissions" tab.
    * Gated by `is-authenticated` only; ownership isn't checked per-row here
    * since the listing is inherently scoped to the caller's own id.
+   * Responds `{ packages, templates, showcases, skills }`.
    */
   async mine(ctx) {
     const session = ctx.state.betterAuthSession;
-    const { packages, templates } = await getPluginService(
-      "submissions",
-    ).getUserSubmissions(session.user.id);
-    ctx.body = {
-      packages: await sanitizeEntries(packages, "api::package.package"),
-      templates: await sanitizeEntries(templates, "api::template.template"),
-    };
+    const result = await getPluginService("submissions").getUserSubmissions(
+      session.user.id,
+    );
+    ctx.body = await mapSubmissionTypes(({ uid, plural }) =>
+      sanitizeEntries(result[plural], uid),
+    );
   },
 
   /**
@@ -320,15 +368,11 @@ export default () => ({
     );
     const result =
       await getPluginService("submissions").getOrganizationSubmissions(id);
-    const [packages, templates] = await Promise.all([
-      sanitizeEntries(result.packages, "api::package.package"),
-      sanitizeEntries(result.templates, "api::template.template"),
-    ]);
 
-    ctx.body = {
-      packages: packages.map((entry) => ({ ...entry, isOwner })),
-      templates: templates.map((entry) => ({ ...entry, isOwner })),
-    };
+    ctx.body = await mapSubmissionTypes(async ({ uid, plural }) => {
+      const entries = await sanitizeEntries(result[plural], uid);
+      return entries.map((entry) => ({ ...entry, isOwner }));
+    });
   },
 
   /**
@@ -359,71 +403,5 @@ export default () => ({
     ctx.body = { data: organization };
   },
 
-  /** GET /packages/:documentId/submission — the edit form's data source. */
-  async getPackage(ctx) {
-    return getSubmission(ctx, "api::package.package", {
-      categories: true,
-      maintainers: { fields: ["documentId", "name", "image"] },
-      icon: true,
-    });
-  },
-
-  /** GET /templates/:documentId/submission — the edit form's data source. */
-  async getTemplate(ctx) {
-    return getSubmission(ctx, "api::template.template", {
-      categories: true,
-      maintainers: { fields: ["documentId", "name", "image"] },
-      preview_image: true,
-    });
-  },
-
-  /** GET /packages/:documentId/can-edit — backs the public page's "Edit" button. */
-  async canEditPackage(ctx) {
-    return canEdit(ctx, "api::package.package");
-  },
-
-  /** GET /templates/:documentId/can-edit — backs the public page's "Edit" button. */
-  async canEditTemplate(ctx) {
-    return canEdit(ctx, "api::template.template");
-  },
-
-  /** POST /packages/:documentId/icon */
-  async uploadPackageIcon(ctx) {
-    return uploadImage(ctx, "api::package.package", "icon");
-  },
-
-  /** POST /templates/:documentId/preview-image */
-  async uploadTemplatePreviewImage(ctx) {
-    return uploadImage(ctx, "api::template.template", "preview_image");
-  },
-
-  /** POST /packages/:documentId/transfer */
-  async transferPackage(ctx) {
-    return transferContent(ctx, "api::package.package");
-  },
-
-  /** POST /templates/:documentId/transfer */
-  async transferTemplate(ctx) {
-    return transferContent(ctx, "api::template.template");
-  },
-
-  /** DELETE /packages/:documentId/submission */
-  async deletePackage(ctx) {
-    const { documentId } = ctx.params;
-    await getPluginService("submissions").deleteSubmission(
-      "api::package.package",
-      documentId,
-    );
-    ctx.body = { success: true };
-  },
-
-  /** DELETE /templates/:documentId/submission */
-  async deleteTemplate(ctx) {
-    const { documentId } = ctx.params;
-    await getPluginService("submissions").deleteSubmission(
-      "api::template.template",
-      documentId,
-    );
-    ctx.body = { success: true };
-  },
+  ...perTypeActions,
 });

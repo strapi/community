@@ -2,14 +2,14 @@ import type { UID } from "@strapi/strapi";
 import { auth } from "../../../lib/auth";
 import type services from "../services";
 import { sanitizeIfSvg } from "./sanitize-svg";
+import { SUBMISSION_TYPES } from "./submission-types";
 
 export {
   cascadeDeleteOrganization,
   cascadeDeleteUser,
   deleteOrganizationProfileAndLogo,
   deleteOwnedContent,
-  deleteSingleOwnedPackage,
-  deleteSingleOwnedTemplate,
+  deleteSingleOwnedEntry,
   deleteUserProfileAndAvatar,
   findContentOwner,
   findOwnedContentIds,
@@ -19,6 +19,12 @@ export { extractContentTypeName } from "./content-type-name";
 export { pickProfileLinks } from "./profile-links";
 export { validateProfileData } from "./profile-validation";
 export { sanitizeIfSvg } from "./sanitize-svg";
+export {
+  getSubmissionType,
+  mapSubmissionTypes,
+  SUBMISSION_TYPES,
+  type SubmissionTypeConfig,
+} from "./submission-types";
 
 /**
  * A helper function to obtain a plugin service.
@@ -34,10 +40,9 @@ export const getPluginService = <ServiceName extends keyof Services>(
   return service as ReturnType<Services[ServiceName]>;
 };
 
-export const communityContentTypes: UID.ContentType[] = [
-  "api::package.package",
-  "api::template.template",
-];
+export const communityContentTypes: UID.ContentType[] = SUBMISSION_TYPES.map(
+  (type) => type.uid,
+);
 
 /**
  * Checks whether the caller (identified via `headers`, i.e. their

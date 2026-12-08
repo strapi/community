@@ -1,11 +1,9 @@
+import { SUBMISSION_TYPE_CONFIG } from "./submission-types";
 import type { OwnerType, SubmissionType } from "./types";
 
 const CMS_URL = process.env.NEXT_PUBLIC_CMS_URL;
 
-const PLURAL: Record<SubmissionType, string> = {
-  package: "packages",
-  template: "templates",
-};
+const plural = (type: SubmissionType) => SUBMISSION_TYPE_CONFIG[type].plural;
 
 export type CanEditResult = {
   canEdit: boolean;
@@ -34,7 +32,7 @@ export async function canEditSubmission(
 ): Promise<CanEditResult> {
   try {
     const res = await fetch(
-      `${CMS_URL}/api/${PLURAL[type]}/${documentId}/can-edit`,
+      `${CMS_URL}/api/${plural(type)}/${documentId}/can-edit`,
       { credentials: "include" },
     );
     if (!res.ok) return FALLBACK;

@@ -20,9 +20,17 @@ function buildAdminLink(uid: string, documentId: string) {
 
 /** Coarse submission kind used by n8n for labels/routing. */
 function kindForUid(uid: string) {
+  // Packages are still called "plugins" in n8n and the emails.
   if (uid === PACKAGE_UID) return "plugin";
-  if (uid === "api::template.template") return "template";
   return uid.split(".").pop() ?? uid;
+}
+
+/** The entry's human-readable name — `title` for showcases, `name` elsewhere. */
+function entityName(
+  entity: Record<string, unknown>,
+  ctConfig: ModerationContentTypeConfig,
+) {
+  return (entity[ctConfig.nameField ?? "name"] as string | undefined) ?? null;
 }
 
 /** Pull recipient contact off a populated `owner` relation (better-auth user). */
@@ -68,6 +76,33 @@ export default ({ strapi }) => {
     }
   }
 
+  /**
+   * Full URL of the live entry on the website, for the "approved" email —
+   * its webtools `url_alias` (generated while publishing), or the
+   * configured listing page for types without a page of their own.
+   */
+  async function publicUrl(
+    uid: string,
+    documentId: string,
+    ctConfig: ModerationContentTypeConfig,
+  ): Promise<string | null> {
+    const site = (process.env.WEBSITE_URL || "").replace(/\/$/, "");
+    if (!site) return null;
+
+    let path: string | null = null;
+    if ("url_alias" in strapi.getModel(uid).attributes) {
+      const entry = await strapi.documents(uid).findOne({
+        documentId,
+        status: "published",
+        fields: ["documentId"],
+        populate: { url_alias: { fields: ["url_path"] } },
+      });
+      path = entry?.url_alias?.[0]?.url_path ?? null;
+    }
+    path ??= ctConfig.listingPath ?? null;
+    return path ? `${site}${path}` : null;
+  }
+
   function getConfigByPlural(plural: string): ModerationContentTypeConfig {
     const found = getCtConfigs().find((c) => c.pluralName === plural);
     if (!found) {
@@ -86,6 +121,8 @@ export default ({ strapi }) => {
         singularName: c.singularName,
         pluralName: c.pluralName,
         label: c.label ?? c.pluralName,
+        nameField: c.nameField ?? "name",
+        liveUrlField: c.liveUrlField ?? null,
         checks: c.checks ?? [],
         hasSecurityScan: c.uid === PACKAGE_UID,
       }));
@@ -172,7 +209,7 @@ export default ({ strapi }) => {
             documentId: entity.documentId,
             contentType: uid,
             kind: kindForUid(uid),
-            name: entity.name,
+            name: entityName(entity, ctConfig),
             git_repository: entity.git_repository ?? null,
             owner_email: submitter.email,
             owner_name: submitter.name ?? submitter.email,
@@ -195,8 +232,29 @@ export default ({ strapi }) => {
       const checksResult = await runAutomatedChecks({
         repository_url: entity.git_repository as string | undefined,
         package_location: entity.package_location as string | undefined,
+        live_url: ctConfig.liveUrlField
+          ? (entity[ctConfig.liveUrlField] as string | undefined)
+          : undefined,
         enabledChecks: ctConfig.checks,
       }).catch(() => null);
+
+      // Checks can derive fields for the entry (e.g. the skills found in a
+      // repo). Apply the ones this content type has — skipping `readme` when
+      // the submitter turned auto-sync off — and keep them out of the stored
+      // results.
+      const attributes = strapi.contentType(uid as never)?.attributes ?? {};
+      const entityPatch: Record<string, unknown> = {};
+      for (const check of Object.values(checksResult?.checks ?? {})) {
+        const patch = (check as { entityPatch?: Record<string, unknown> })
+          .entityPatch;
+        if (!patch) continue;
+        delete (check as { entityPatch?: unknown }).entityPatch;
+        for (const [key, value] of Object.entries(patch)) {
+          if (!(key in attributes)) continue;
+          if (key === "readme" && entity.readme_auto_sync === false) continue;
+          entityPatch[key] = value;
+        }
+      }
 
       await strapi.documents(BUSINESS_REVIEW_CT).update({
         documentId: businessReviewId,
@@ -205,7 +263,7 @@ export default ({ strapi }) => {
 
       await strapi.documents(uid).update({
         documentId,
-        data: { overall_status: "under_review" },
+        data: { ...entityPatch, overall_status: "under_review" },
       });
     },
 
@@ -375,8 +433,9 @@ export default ({ strapi }) => {
             documentId,
             contentType: uid,
             kind: kindForUid(uid),
-            name: entity.name,
+            name: entityName(entity, ctConfig),
             slug: published.slug ?? null,
+            public_url: await publicUrl(uid, documentId, ctConfig),
             ...ownerContact(entity),
             dashboard_link: buildAdminLink(uid, documentId),
           },
@@ -438,7 +497,7 @@ export default ({ strapi }) => {
             documentId,
             contentType: uid,
             kind: kindForUid(uid),
-            name: entity.name,
+            name: entityName(entity, ctConfig),
             reason: reason ?? null,
             feedback: feedback ?? null,
             ...ownerContact(entity),
@@ -474,10 +533,10 @@ export default ({ strapi }) => {
     },
 
     async getSubmission(uid: string, documentId: string) {
-      const populate =
-        uid === PACKAGE_UID
-          ? ["business_review", "security_reviews"]
-          : ["business_review"];
+      const attributes = strapi.getModel(uid).attributes;
+      const populate = ["business_review", "security_reviews"].filter(
+        (field) => field in attributes,
+      );
       return strapi.documents(uid).findOne({
         documentId,
         status: "draft",

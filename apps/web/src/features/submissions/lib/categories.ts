@@ -9,7 +9,9 @@ import type { SubmissionCategory } from "./types";
 async function fetchCategories(
   uid:
     | "api::package-category.package-category"
-    | "api::template-category.template-category",
+    | "api::template-category.template-category"
+    | "api::showcase-category.showcase-category"
+    | "api::skill-category.skill-category",
 ): Promise<SubmissionCategory[]> {
   try {
     const res = await cmsClient.collection(uid).find({
@@ -37,3 +39,20 @@ export const getPackageCategories = () =>
 
 export const getTemplateCategories = () =>
   fetchCategories("api::template-category.template-category");
+
+export const getShowcaseCategories = () =>
+  fetchCategories("api::showcase-category.showcase-category");
+
+export const getSkillCategories = () =>
+  fetchCategories("api::skill-category.skill-category");
+
+/** Every type's categories, keyed by type — for the "Submissions" tab. */
+export async function getAllSubmissionCategories() {
+  const [pkg, template, showcase, skill] = await Promise.all([
+    getPackageCategories(),
+    getTemplateCategories(),
+    getShowcaseCategories(),
+    getSkillCategories(),
+  ]);
+  return { package: pkg, template, showcase, skill };
+}

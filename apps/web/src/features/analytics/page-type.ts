@@ -11,6 +11,8 @@ export function pageTypeFromPath(pathname: string): PageType {
   if (pathname === "/roadmap") return "roadmap";
   if (pathname.startsWith("/submit/plugin")) return "submit_plugin";
   if (pathname.startsWith("/submit/template")) return "submit_template";
+  if (pathname.startsWith("/submit/showcase")) return "submit_showcase";
+  if (pathname.startsWith("/submit/skill")) return "submit_skill";
   if (pathname.startsWith("/auth")) return "auth";
   if (pathname.startsWith("/account")) return "account";
   if (pathname.startsWith("/org/")) return "org_settings";

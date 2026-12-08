@@ -1,0 +1,118 @@
+{
+  "kind": "collectionType",
+  "collectionName": "skills",
+  "info": {
+    "singularName": "skill",
+    "pluralName": "skills",
+    "displayName": "Skills",
+    "description": "AI agent skills (a SKILL.md in a git repository)"
+  },
+  "options": {
+    "draftAndPublish": true
+  },
+  "pluginOptions": {
+    "webtools": {
+      "enabled": true
+    }
+  },
+  "attributes": {
+    "url_alias": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "plugin::webtools.url-alias",
+      "configurable": false
+    },
+    "name": {
+      "type": "string",
+      "required": true,
+      "maxLength": 50
+    },
+    "description": {
+      "type": "text",
+      "maxLength": 300
+    },
+    "git_repository": {
+      "type": "string"
+    },
+    "categories": {
+      "type": "relation",
+      "relation": "manyToMany",
+      "target": "api::skill-category.skill-category"
+    },
+    "owner": {
+      "type": "relation",
+      "relation": "morphToOne",
+      "morphColumn": {
+        "typeColumn": {
+          "name": "owner_type"
+        },
+        "idColumn": {
+          "name": "owner_id",
+          "referencedColumn": "id"
+        }
+      }
+    },
+    "maintainers": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "plugin::better-auth.user"
+    },
+    "readme": {
+      "type": "richtext"
+    },
+    "readme_auto_sync": {
+      "type": "boolean",
+      "default": true
+    },
+    "skills": {
+      "type": "json"
+    },
+    "labels": {
+      "type": "component",
+      "component": "shared.labels",
+      "repeatable": false,
+      "required": true
+    },
+    "icon": {
+      "type": "media",
+      "multiple": false,
+      "required": false,
+      "allowedTypes": ["images"]
+    },
+    "stars": {
+      "type": "integer"
+    },
+    "slug": {
+      "type": "uid",
+      "targetField": "name",
+      "required": true,
+      "regex": "^[A-Za-z0-9-_.~@]*$"
+    },
+    "business_review": {
+      "type": "relation",
+      "relation": "oneToOne",
+      "target": "plugin::moderation.business-review"
+    },
+    "overall_status": {
+      "type": "enumeration",
+      "enum": [
+        "submitted",
+        "under_review",
+        "changes_requested",
+        "rejected",
+        "approved"
+      ]
+    },
+    "submitter_ip": {
+      "type": "string",
+      "private": true
+    },
+    "submitter_agreed_to_terms": {
+      "type": "boolean",
+      "default": false
+    },
+    "submission_notes": {
+      "type": "text"
+    }
+  }
+}

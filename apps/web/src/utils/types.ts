@@ -13,4 +13,5 @@ export type RelatedContentItems = {
     "api::template.template",
     { populate: "*" }
   >[];
+  skills?: Modules.Documents.Result<"api::skill.skill", { populate: "*" }>[];
 };

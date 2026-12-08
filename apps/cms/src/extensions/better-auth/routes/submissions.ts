@@ -1,12 +1,78 @@
-const PACKAGE_OWNER_POLICY = {
-  name: "plugin::better-auth.is-content-owner",
-  config: { uid: "api::package.package" },
-};
+import { SUBMISSION_TYPES } from "../utils/submission-types";
 
-const TEMPLATE_OWNER_POLICY = {
+const capitalize = (value: string) =>
+  value.charAt(0).toUpperCase() + value.slice(1);
+
+const ownerPolicy = (uid: string) => ({
   name: "plugin::better-auth.is-content-owner",
-  config: { uid: "api::template.template" },
-};
+  config: { uid },
+});
+
+const routeConfig = (policies: unknown[]) => ({
+  auth: false as const,
+  policies: ["plugin::better-auth.is-authenticated", ...policies],
+  middlewares: [],
+  prefix: "",
+});
+
+/**
+ * Per-type routes, generated from `SUBMISSION_TYPES` (handlers in
+ * `controllers/submissions.ts` are generated from the same list):
+ *
+ * - `GET /<plural>/:documentId/submission` — read side of the edit form.
+ *   Deliberately gated by `is-authenticated` only, not `is-content-owner`:
+ *   a maintainer (not just the owner) can view a submission read-only.
+ *   The controller itself enforces owner-or-maintainer visibility and
+ *   tags the response with `isOwner`.
+ * - `GET /<plural>/:documentId/can-edit` — backs the "Edit" button on the
+ *   public page; `is-authenticated` only, since the caller is asking
+ *   "can I edit this?" and must get `{ canEdit: false }` rather than 403.
+ * - `POST /<plural>/:documentId/<imageRoute>` — replace the image.
+ * - `DELETE /<plural>/:documentId/submission`.
+ *
+ * Ownership transfer (`POST /<plural>/:documentId/transfer`) is
+ * temporarily disabled (route removed, not just gated) pending a consent
+ * flow for the destination owner. As it stands, `transferOwnership` (see
+ * services/submissions.ts) accepts any `ownerDocumentId`/`ownerType` the
+ * caller supplies with no check that the destination user/org agreed to
+ * it, and — since this is a `POST` route with no CSRF token, only a
+ * cookie-based session — that was reachable via a forged cross-site form
+ * submission, not just a deliberate call. The `transfer*` controller
+ * actions, `transferOwnership` (service), and the
+ * `OwnerPicker`/`transferSubmission` front-end code are left in place;
+ * re-add a route per type once destination consent is implemented.
+ */
+const perTypeRoutes = SUBMISSION_TYPES.flatMap(
+  ({ key, uid, plural, imageRoute }) => {
+    const name = capitalize(key);
+    return [
+      {
+        method: "GET",
+        path: `/${plural}/:documentId/submission`,
+        handler: `submissions.get${name}`,
+        config: routeConfig([]),
+      },
+      {
+        method: "GET",
+        path: `/${plural}/:documentId/can-edit`,
+        handler: `submissions.canEdit${name}`,
+        config: routeConfig([]),
+      },
+      {
+        method: "POST",
+        path: `/${plural}/:documentId/${imageRoute}`,
+        handler: `submissions.upload${name}Image`,
+        config: routeConfig([ownerPolicy(uid)]),
+      },
+      {
+        method: "DELETE",
+        path: `/${plural}/:documentId/submission`,
+        handler: `submissions.delete${name}`,
+        config: routeConfig([ownerPolicy(uid)]),
+      },
+    ];
+  },
+);
 
 export default {
   "content-api": {
@@ -67,155 +133,7 @@ export default {
           prefix: "",
         },
       },
-      {
-        // Read side of the edit form — deliberately gated by
-        // `is-authenticated` only, not `is-content-owner`: a maintainer
-        // (not just the owner) can view a submission read-only. The
-        // controller itself enforces owner-or-maintainer visibility and
-        // tags the response with `isOwner`.
-        method: "GET",
-        path: "/packages/:documentId/submission",
-        handler: "submissions.getPackage",
-        config: {
-          auth: false,
-          policies: ["plugin::better-auth.is-authenticated"],
-          middlewares: [],
-          prefix: "",
-        },
-      },
-      {
-        method: "GET",
-        path: "/templates/:documentId/submission",
-        handler: "submissions.getTemplate",
-        config: {
-          auth: false,
-          policies: ["plugin::better-auth.is-authenticated"],
-          middlewares: [],
-          prefix: "",
-        },
-      },
-      {
-        // Backs the "Edit" button on the public package page — gated by
-        // `is-authenticated` only (not `is-content-owner`): the caller is
-        // asking "can I edit this?", not attempting to edit it, so it
-        // must return an answer (`{ canEdit: false }`) rather than 403 for
-        // a logged-in non-owner.
-        method: "GET",
-        path: "/packages/:documentId/can-edit",
-        handler: "submissions.canEditPackage",
-        config: {
-          auth: false,
-          policies: ["plugin::better-auth.is-authenticated"],
-          middlewares: [],
-          prefix: "",
-        },
-      },
-      {
-        method: "GET",
-        path: "/templates/:documentId/can-edit",
-        handler: "submissions.canEditTemplate",
-        config: {
-          auth: false,
-          policies: ["plugin::better-auth.is-authenticated"],
-          middlewares: [],
-          prefix: "",
-        },
-      },
-      {
-        method: "POST",
-        path: "/packages/:documentId/icon",
-        handler: "submissions.uploadPackageIcon",
-        config: {
-          auth: false,
-          policies: [
-            "plugin::better-auth.is-authenticated",
-            PACKAGE_OWNER_POLICY,
-          ],
-          middlewares: [],
-          prefix: "",
-        },
-      },
-      {
-        method: "POST",
-        path: "/templates/:documentId/preview-image",
-        handler: "submissions.uploadTemplatePreviewImage",
-        config: {
-          auth: false,
-          policies: [
-            "plugin::better-auth.is-authenticated",
-            TEMPLATE_OWNER_POLICY,
-          ],
-          middlewares: [],
-          prefix: "",
-        },
-      },
-      // Ownership transfer — temporarily disabled (route removed, not just
-      // gated) pending a consent flow for the destination owner. As it
-      // stands, `transferOwnership` (see services/submissions.ts) accepts
-      // any `ownerDocumentId`/`ownerType` the caller supplies with no check
-      // that the destination user/org agreed to it, and — since this is a
-      // `POST` route with no CSRF token, only a cookie-based session — that
-      // was reachable via a forged cross-site form submission, not just a
-      // deliberate call. `transferPackage`/`transferTemplate` (controller),
-      // `transferOwnership` (service), and the `OwnerPicker`/`transferSubmission`
-      // front-end code are left in place; re-add these two route entries
-      // once destination consent is implemented.
-      // {
-      //   method: "POST",
-      //   path: "/packages/:documentId/transfer",
-      //   handler: "submissions.transferPackage",
-      //   config: {
-      //     auth: false,
-      //     policies: [
-      //       "plugin::better-auth.is-authenticated",
-      //       PACKAGE_OWNER_POLICY,
-      //     ],
-      //     middlewares: [],
-      //     prefix: "",
-      //   },
-      // },
-      // {
-      //   method: "POST",
-      //   path: "/templates/:documentId/transfer",
-      //   handler: "submissions.transferTemplate",
-      //   config: {
-      //     auth: false,
-      //     policies: [
-      //       "plugin::better-auth.is-authenticated",
-      //       TEMPLATE_OWNER_POLICY,
-      //     ],
-      //     middlewares: [],
-      //     prefix: "",
-      //   },
-      // },
-      {
-        method: "DELETE",
-        path: "/packages/:documentId/submission",
-        handler: "submissions.deletePackage",
-        config: {
-          auth: false,
-          policies: [
-            "plugin::better-auth.is-authenticated",
-            PACKAGE_OWNER_POLICY,
-          ],
-          middlewares: [],
-          prefix: "",
-        },
-      },
-      {
-        method: "DELETE",
-        path: "/templates/:documentId/submission",
-        handler: "submissions.deleteTemplate",
-        config: {
-          auth: false,
-          policies: [
-            "plugin::better-auth.is-authenticated",
-            TEMPLATE_OWNER_POLICY,
-          ],
-          middlewares: [],
-          prefix: "",
-        },
-      },
+      ...perTypeRoutes,
     ],
   },
 };

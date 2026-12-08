@@ -2,6 +2,9 @@ export const URL_RE = /^https?:\/\//i;
 
 export const DESCRIPTION_MAX_LENGTH = 100;
 
+/** Mirrors the `maxLength` on the CMS `name` attribute of templates/skills. */
+export const NAME_MAX_LENGTH = 50;
+
 /** Mirrors the `type` enum on the CMS `package` content type. */
 export const PACKAGE_TYPES = [
   { value: "plugin", label: "Plugin" },
