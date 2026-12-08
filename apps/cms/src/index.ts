@@ -3,6 +3,7 @@ import { refreshImpersonationAdmins } from "./lib/auth-impersonation";
 import { migrateProfileLinks } from "./migration/profile-links";
 import { seedEmailTemplates } from "./seed/email-templates";
 import { seedRoadmapPage } from "./seed/roadmap-page";
+import { seedSkillCategories } from "./seed/skill-categories";
 import { seedSkillUrlPattern } from "./seed/skill-url-pattern";
 export default {
   register(/* { strapi }: { strapi: Core.Strapi } */) {},
@@ -10,6 +11,7 @@ export default {
   async bootstrap({ strapi }: { strapi: Core.Strapi }) {
     await seedRoadmapPage(strapi);
     await seedSkillUrlPattern(strapi);
+    await seedSkillCategories(strapi);
     await seedEmailTemplates(strapi);
 
     // Seed the impersonation admin allowlist from the Strapi team org's
