@@ -1,9 +1,10 @@
 import { dash } from "@better-auth/infra";
 import { strapiAdapter } from "@strapi-community/plugin-better-auth";
 import { betterAuth } from "better-auth";
-import { APIError } from "better-auth/api";
+import { APIError, getIP } from "better-auth/api";
 import {
   admin,
+  captcha,
   jwt,
   magicLink,
   organization,
@@ -42,6 +43,8 @@ import {
 
 const pendingEmailChanges = new Map<string, string>();
 
+const RECAPTCHA_SECRET_KEY = process.env.BETTER_AUTH_RECAPTCHA_SECRET_KEY;
+
 export const auth = betterAuth({
   trustedOrigins: [process.env.WEBSITE_URL],
   secret: process.env.BETTER_AUTH_SECRET,
@@ -55,6 +58,22 @@ export const auth = betterAuth({
    */
   onAPIError: {
     errorURL: `${process.env.WEBSITE_URL}/auth/error`,
+  },
+  /**
+   * better-auth's built-in limiter (on in production only) already caps
+   * `/sign-in/*` and `/sign-up/*` at 3 requests per 10s per IP — still
+   * hundreds of sign-ups an hour from one address. Tighten email sign-up
+   * on top of that, but only when the client IP resolves: without one,
+   * every visitor shares a single bucket per path, and this rule would
+   * turn into a site-wide sign-up cap.
+   */
+  rateLimit: {
+    customRules: {
+      "/sign-up/email": (request, currentRule) =>
+        getIP(request, auth.options)
+          ? { window: 10 * 60, max: 5 }
+          : currentRule,
+    },
   },
   account: {
     accountLinking: {
@@ -191,6 +210,25 @@ export const auth = betterAuth({
       apiKey: requireDashboardSecret(),
     }),
     jwt(),
+    /**
+     * Bot protection on the plugin's default endpoints: `/sign-up/email`,
+     * `/sign-in/email` and `/request-password-reset`. The web app's
+     * better-auth-ui forms attach a reCAPTCHA Enterprise (score-based) token
+     * to those requests as `x-captcha-response`; it's verified through Google's
+     * classic siteverify API with the site key's legacy secret key. Only
+     * registered when that secret is set — the plugin rejects every
+     * protected request without one, which would lock out local dev.
+     */
+    ...(RECAPTCHA_SECRET_KEY
+      ? [
+          captcha({
+            provider: "google-recaptcha",
+            secretKey: RECAPTCHA_SECRET_KEY,
+            // Same threshold as the web app's submission forms.
+            minScore: 0.5,
+          }),
+        ]
+      : []),
     magicLink({
       disableSignUp: true,
       /**

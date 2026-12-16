@@ -55,10 +55,7 @@ function validate(f: ShowcaseFormFields): FieldErrors<ShowcaseFormFields> {
   return e;
 }
 
-function buildFormData(
-  fields: ShowcaseFormFields,
-  recaptchaToken: string,
-): FormData {
+function buildFormData(fields: ShowcaseFormFields): FormData {
   const form = new FormData();
   form.append("showcase_name", fields.showcase_name.trim());
   form.append("url", fields.url.trim());
@@ -66,7 +63,6 @@ function buildFormData(
   form.append("submission_notes", fields.submission_notes.trim());
   form.append("categories_list", JSON.stringify(fields.categories_list));
   form.append("submitter_agreed_to_terms", "true");
-  form.append("recaptcha_token", recaptchaToken);
   form.append("owner_type", fields.owner_type);
   if (fields.owner_id !== null)
     form.append("owner_id", String(fields.owner_id));
@@ -113,7 +109,6 @@ export function SubmitShowcaseForm({
     validate,
     apiEndpoint: "/api/submit-showcase",
     submissionKind: "showcases",
-    recaptchaAction: "submit_showcase",
     buildFormData,
   });
 
@@ -134,7 +129,7 @@ export function SubmitShowcaseForm({
           submissions are reviewed before being added to the showcase.
           We&rsquo;ll reach out if we need more information.{" "}
           <Link
-            href="/community"
+            href="/help/market-guidelines"
             className="underline underline-offset-2 hover:text-(--color-primary600)"
           >
             Community Guidelines
@@ -279,7 +274,7 @@ export function SubmitShowcaseForm({
             I confirm this project is built with Strapi, that I may share it
             publicly, and that it complies with the{" "}
             <Link
-              href="/community"
+              href="/help/market-guidelines"
               className="underline underline-offset-2 hover:text-(--color-primary600)"
             >
               Community Guidelines

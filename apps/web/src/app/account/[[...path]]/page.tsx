@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Navigation } from "@/components/layout/navigation";
 import { AccountView } from "@/features/auth/components/account-view";
+import { CaptchaAuthUIProvider } from "@/features/auth/components/captcha-auth-ui-provider";
 import { isAuthEnabled } from "@/features/auth/lib/is-enabled";
 import { getAllSubmissionCategories } from "@/features/submissions/lib/categories";
 
@@ -47,7 +48,15 @@ export default async function AccountPage({ params }: Props) {
     <>
       <Navigation theme="light" />
       <main className="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
-        <AccountView pathname={pathname} categoriesByType={categoriesByType} />
+        {/* The security tab's "set password" (for social-only accounts)
+            requests a password reset, which the CMS's `captcha()` plugin
+            guards. */}
+        <CaptchaAuthUIProvider>
+          <AccountView
+            pathname={pathname}
+            categoriesByType={categoriesByType}
+          />
+        </CaptchaAuthUIProvider>
       </main>
     </>
   );

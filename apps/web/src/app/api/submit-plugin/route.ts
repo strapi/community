@@ -1,10 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 import slugify from "slugify";
 import { isPackageType } from "@/features/submit/lib/validation";
-import {
-  isRecaptchaConfigured,
-  verifyRecaptcha,
-} from "@/features/submit/server/recaptcha";
+import { hasSession } from "@/features/submit/server/session";
 import {
   ALLOWED_IMAGE_TYPES,
   MAX_LOGO_SIZE,
@@ -17,36 +14,18 @@ import {
 const LOG = "submit-plugin";
 
 export async function POST(req: NextRequest) {
+  if (!(await hasSession(req))) {
+    return NextResponse.json(
+      { error: "You need to be signed in to submit." },
+      { status: 401 },
+    );
+  }
+
   let formData: FormData;
   try {
     formData = await req.formData();
   } catch {
     return NextResponse.json({ error: "Invalid form data." }, { status: 400 });
-  }
-
-  if (isRecaptchaConfigured()) {
-    const token = str(formData.get("recaptcha_token"));
-    if (!token) {
-      return NextResponse.json(
-        { error: "Missing reCAPTCHA token." },
-        { status: 400 },
-      );
-    }
-    try {
-      const { success } = await verifyRecaptcha(token, "submit_plugin", LOG);
-      if (!success) {
-        return NextResponse.json(
-          { error: "reCAPTCHA verification failed. Please try again." },
-          { status: 400 },
-        );
-      }
-    } catch (err) {
-      console.error(`[${LOG}] reCAPTCHA error:`, err);
-      return NextResponse.json(
-        { error: "reCAPTCHA service unavailable. Please try again later." },
-        { status: 503 },
-      );
-    }
   }
 
   const plugin_name = str(formData.get("plugin_name"));

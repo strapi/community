@@ -1895,9 +1895,21 @@ export interface PluginBetterAuthJwks extends Struct.CollectionTypeSchema {
     };
   };
   attributes: {
+    alg: Schema.Attribute.Text &
+      Schema.Attribute.SetPluginOptions<{
+        'better-auth': {
+          managed: true;
+        };
+      }>;
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
+    crv: Schema.Attribute.Text &
+      Schema.Attribute.SetPluginOptions<{
+        'better-auth': {
+          managed: true;
+        };
+      }>;
     expiresAt: Schema.Attribute.DateTime &
       Schema.Attribute.SetPluginOptions<{
         'better-auth': {
@@ -2186,12 +2198,25 @@ export interface PluginBetterAuthTwoFactor extends Struct.CollectionTypeSchema {
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
+    failedVerificationCount: Schema.Attribute.Integer &
+      Schema.Attribute.SetPluginOptions<{
+        'better-auth': {
+          managed: true;
+        };
+      }> &
+      Schema.Attribute.DefaultTo<0>;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<
       'oneToMany',
       'plugin::better-auth.two-factor'
     > &
       Schema.Attribute.Private;
+    lockedUntil: Schema.Attribute.DateTime &
+      Schema.Attribute.SetPluginOptions<{
+        'better-auth': {
+          managed: true;
+        };
+      }>;
     publishedAt: Schema.Attribute.DateTime;
     secret: Schema.Attribute.Text &
       Schema.Attribute.Required &
