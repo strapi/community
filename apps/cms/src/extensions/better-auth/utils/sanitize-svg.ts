@@ -19,10 +19,8 @@ const SVG_MIME = "image/svg+xml";
  * better-auth session cookie (Strapi's local upload provider; see
  * `config/env/production/plugins.ts`). An unsanitized SVG opened directly
  * is therefore a same-origin XSS running with the viewer's ambient
- * session, not just a defaced image. `apps/web/src/features/submit/server/
- * sanitize-svg.ts` sanitizes the same way for the pre-review "Submit a
- * plugin/template" form, which uploads straight to Strapi's own
- * `/api/upload` and never reaches this code path.
+ * session, not just a defaced image. The submit forms' images go through
+ * here too (the moderation plugin's `submission.create`).
  *
  * No-op for every other file type.
  */

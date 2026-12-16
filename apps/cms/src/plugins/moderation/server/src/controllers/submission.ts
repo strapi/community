@@ -1,9 +1,27 @@
+import type { UID } from "@strapi/strapi";
 import { errors } from "@strapi/utils";
 import { fromNodeHeaders } from "better-auth/node";
-import { canSubmitForOrganization } from "../../../../../extensions/better-auth/utils";
+import {
+  canSubmitForOrganization,
+  getSubmissionType,
+  sanitizeIfSvg,
+} from "../../../../../extensions/better-auth/utils";
 import type { ModerationContentTypeConfig } from "../config";
 
 const svc = (strapi) => strapi.plugin("moderation").service("submission");
+
+const MAX_SUBMISSION_IMAGE_SIZE = 2 * 1024 * 1024;
+
+/** The submit form's body: JSON, or multipart with `data` as a JSON string. */
+function parseSubmissionBody(ctx) {
+  const raw = ctx.request.body?.data ?? ctx.request.body;
+  if (typeof raw !== "string") return raw ?? null;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
 
 export default ({ strapi }) => ({
   // ── Config ───────────────────────────────────────────────────────────────
@@ -24,6 +42,10 @@ export default ({ strapi }) => ({
    * submitter may submit for: one they administer, or one they're a
    * member of whose `submission_policy` lets all members submit (see
    * `canSubmitForOrganization`).
+   *
+   * The logo/screenshot comes in as the multipart `image` file and is
+   * uploaded here, behind the same session check. A media id in the body
+   * is ignored, so a submission can't point at someone else's file.
    */
   async create(ctx) {
     const { plural } = ctx.params;
@@ -34,9 +56,10 @@ export default ({ strapi }) => ({
       return ctx.notFound(`No content type configured for '${plural}'`);
     }
 
-    const body = ctx.request.body?.data ?? ctx.request.body;
+    const body = parseSubmissionBody(ctx);
+    if (!body) return ctx.badRequest("Invalid submission data.");
 
-    if (!body?.submitter_agreed_to_terms) {
+    if (!body.submitter_agreed_to_terms) {
       return ctx.badRequest("You must agree to the terms before submitting.");
     }
 
@@ -71,6 +94,30 @@ export default ({ strapi }) => ({
       owner = { id: user.id, __type: "plugin::better-auth.user" };
     }
 
+    const { imageField } = getSubmissionType(ctConfig.uid as UID.ContentType);
+    delete body[imageField];
+
+    const uploaded = ctx.request.files?.image;
+    const imageFile = Array.isArray(uploaded) ? uploaded[0] : uploaded;
+    let uploadedImage: { id: number } | null = null;
+    if (imageFile) {
+      if (!imageFile.mimetype?.startsWith("image/")) {
+        return ctx.badRequest("The image must be an image file.");
+      }
+      if (imageFile.size > MAX_SUBMISSION_IMAGE_SIZE) {
+        return ctx.badRequest("The image must be smaller than 2 MB.");
+      }
+      await sanitizeIfSvg(imageFile);
+      [uploadedImage] = await strapi
+        .plugin("upload")
+        .service("upload")
+        .upload({
+          data: { fileInfo: { name: `${imageField}-${plural}` } },
+          files: imageFile,
+        });
+      body[imageField] = uploadedImage?.id ?? null;
+    }
+
     try {
       const submission = await svc(strapi).createSubmission(
         ctConfig.uid,
@@ -81,6 +128,15 @@ export default ({ strapi }) => ({
       );
       ctx.created({ data: { documentId: submission.documentId } });
     } catch (err) {
+      // Don't leave an orphaned upload behind a failed submission.
+      if (uploadedImage) {
+        await strapi
+          .plugin("upload")
+          .service("upload")
+          .remove(uploadedImage)
+          .catch(() => {});
+      }
+
       // A content-type schema violation (e.g. description too long) is the
       // caller's fault, not ours — surface its message as a 400 rather than
       // masking it behind the generic 500 below.
