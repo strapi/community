@@ -144,7 +144,7 @@ export function SubmitSkillForm({
           reviewed before being listed. We&rsquo;ll reach out if we need more
           information.{" "}
           <Link
-            href="/community"
+            href="/help/market-guidelines"
             className="underline underline-offset-2 hover:text-(--color-primary600)"
           >
             Community Guidelines
@@ -297,7 +297,7 @@ export function SubmitSkillForm({
           <span className="text-sm leading-relaxed text-(--color-neutral700)">
             I confirm this skill is open-source and compliant with the{" "}
             <Link
-              href="/community"
+              href="/help/market-guidelines"
               className="underline underline-offset-2 hover:text-(--color-primary600)"
             >
               Community Guidelines

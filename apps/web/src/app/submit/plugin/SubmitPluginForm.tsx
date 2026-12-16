@@ -151,7 +151,7 @@ export function SubmitPluginForm({
           listed in the marketplace. We&rsquo;ll reach out if we need more
           information.{" "}
           <Link
-            href="/community"
+            href="/help/market-guidelines"
             className="underline underline-offset-2 hover:text-(--color-primary600)"
           >
             Community Guidelines
@@ -351,7 +351,7 @@ export function SubmitPluginForm({
             I confirm this package is open-source, MIT-licensed, and compliant
             with the{" "}
             <Link
-              href="/community"
+              href="/help/market-guidelines"
               className="underline underline-offset-2 hover:text-(--color-primary600)"
             >
               Community Guidelines

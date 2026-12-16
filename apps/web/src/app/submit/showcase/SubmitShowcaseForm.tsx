@@ -129,7 +129,7 @@ export function SubmitShowcaseForm({
           submissions are reviewed before being added to the showcase.
           We&rsquo;ll reach out if we need more information.{" "}
           <Link
-            href="/community"
+            href="/help/market-guidelines"
             className="underline underline-offset-2 hover:text-(--color-primary600)"
           >
             Community Guidelines
@@ -274,7 +274,7 @@ export function SubmitShowcaseForm({
             I confirm this project is built with Strapi, that I may share it
             publicly, and that it complies with the{" "}
             <Link
-              href="/community"
+              href="/help/market-guidelines"
               className="underline underline-offset-2 hover:text-(--color-primary600)"
             >
               Community Guidelines
