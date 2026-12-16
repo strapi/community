@@ -5,7 +5,6 @@ import {
   createSubmission,
   type SubmissionKind,
 } from "../lib/create-submission";
-import { getRecaptchaToken } from "../lib/recaptcha";
 import type { BaseFormFields, FieldErrors } from "../types";
 
 interface Config<T extends BaseFormFields> {
@@ -13,8 +12,7 @@ interface Config<T extends BaseFormFields> {
   validate: (fields: T) => FieldErrors<T>;
   apiEndpoint: string;
   submissionKind: SubmissionKind;
-  recaptchaAction: string;
-  buildFormData: (fields: T, recaptchaToken: string) => FormData;
+  buildFormData: (fields: T) => FormData;
 }
 
 export function useSubmitForm<T extends BaseFormFields>({
@@ -22,7 +20,6 @@ export function useSubmitForm<T extends BaseFormFields>({
   validate,
   apiEndpoint,
   submissionKind,
-  recaptchaAction,
   buildFormData,
 }: Config<T>) {
   const [fields, setFields] = useState<T>(initial);
@@ -65,8 +62,7 @@ export function useSubmitForm<T extends BaseFormFields>({
     setErrors({});
 
     try {
-      const recaptchaToken = await getRecaptchaToken(recaptchaAction);
-      const form = buildFormData(fields, recaptchaToken);
+      const form = buildFormData(fields);
 
       const res = await fetch(apiEndpoint, { method: "POST", body: form });
       const data = (await res.json()) as {

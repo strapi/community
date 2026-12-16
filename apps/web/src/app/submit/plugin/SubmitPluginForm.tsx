@@ -73,10 +73,7 @@ function validate(f: PluginFormFields): FieldErrors<PluginFormFields> {
   return e;
 }
 
-function buildFormData(
-  fields: PluginFormFields,
-  recaptchaToken: string,
-): FormData {
+function buildFormData(fields: PluginFormFields): FormData {
   const form = new FormData();
   form.append("plugin_name", fields.plugin_name.trim());
   form.append("package_type", fields.package_type);
@@ -88,7 +85,6 @@ function buildFormData(
   form.append("submission_notes", fields.submission_notes.trim());
   form.append("categories_list", JSON.stringify(fields.categories_list));
   form.append("submitter_agreed_to_terms", "true");
-  form.append("recaptcha_token", recaptchaToken);
   form.append("owner_type", fields.owner_type);
   if (fields.owner_id !== null)
     form.append("owner_id", String(fields.owner_id));
@@ -134,7 +130,6 @@ export function SubmitPluginForm({
     validate,
     apiEndpoint: "/api/submit-plugin",
     submissionKind: "packages",
-    recaptchaAction: "submit_plugin",
     buildFormData,
   });
 
@@ -156,7 +151,7 @@ export function SubmitPluginForm({
           listed in the marketplace. We&rsquo;ll reach out if we need more
           information.{" "}
           <Link
-            href="/community"
+            href="/help/market-guidelines"
             className="underline underline-offset-2 hover:text-(--color-primary600)"
           >
             Community Guidelines
@@ -356,7 +351,7 @@ export function SubmitPluginForm({
             I confirm this package is open-source, MIT-licensed, and compliant
             with the{" "}
             <Link
-              href="/community"
+              href="/help/market-guidelines"
               className="underline underline-offset-2 hover:text-(--color-primary600)"
             >
               Community Guidelines

@@ -18,19 +18,39 @@ import {
 } from "./organization-logo";
 import { safeRedirectPath } from "./safe-redirect";
 
+const RECAPTCHA_SITE_KEY = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY;
+
 /**
  * The shared <AuthUIProvider> config, factored out so a route that needs
  * to override just one setting can nest a second provider without its
  * config drifting out of sync with this one.
+ *
+ * `captcha` turns on the reCAPTCHA Enterprise (score-based, invisible)
+ * check that the CMS's `captcha()` plugin enforces on email sign-up,
+ * sign-in and password reset: better-auth-ui then sends a token with those
+ * requests and shows Google's attribution under the form. It loads Google's
+ * script, so it's only enabled on the providers wrapping views that make
+ * those requests (see <CaptchaAuthUIProvider>), not the root one.
  */
-export function useAuthUIProviderProps(): Omit<
-  ComponentProps<typeof AuthUIProvider>,
-  "children"
-> {
+export function useAuthUIProviderProps({
+  captcha = false,
+}: {
+  captcha?: boolean;
+} = {}): Omit<ComponentProps<typeof AuthUIProvider>, "children"> {
   const router = useRouter();
 
   return {
     authClient,
+    captcha:
+      captcha && RECAPTCHA_SITE_KEY
+        ? {
+            provider: "google-recaptcha-v3",
+            siteKey: RECAPTCHA_SITE_KEY,
+            enterprise: true,
+            // Attribution text under the form instead of the floating badge.
+            hideBadge: true,
+          }
+        : undefined,
     // better-auth-ui passes `?redirectTo=` through to these unchecked.
     navigate: (href) => router.push(safeRedirectPath(href)),
     replace: (href) => router.replace(safeRedirectPath(href)),
