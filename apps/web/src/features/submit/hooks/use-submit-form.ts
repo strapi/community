@@ -81,7 +81,11 @@ export function useSubmitForm<T extends BaseFormFields>({
         return;
       }
 
-      const result = await createSubmission(submissionKind, data.payload);
+      const result = await createSubmission(
+        submissionKind,
+        data.payload,
+        fields.logo_file,
+      );
       if ("error" in result) {
         setErrors({ _form: result.error } as FieldErrors<T>);
         return;

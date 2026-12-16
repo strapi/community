@@ -1,25 +1,14 @@
 import { type NextRequest, NextResponse } from "next/server";
 import slugify from "slugify";
-import { hasSession } from "@/features/submit/server/session";
 import {
   ALLOWED_IMAGE_TYPES,
   MAX_LOGO_SIZE,
   parseCategories,
   readmeFields,
   str,
-  uploadImageToStrapi,
 } from "@/features/submit/server/strapi";
 
-const LOG = "submit-skill";
-
 export async function POST(req: NextRequest) {
-  if (!(await hasSession(req))) {
-    return NextResponse.json(
-      { error: "You need to be signed in to submit." },
-      { status: 401 },
-    );
-  }
-
   let formData: FormData;
   try {
     formData = await req.formData();
@@ -53,7 +42,6 @@ export async function POST(req: NextRequest) {
   if (!agreed) errors.push("You must agree to the terms.");
   if (errors.length > 0) return NextResponse.json({ errors }, { status: 422 });
 
-  let logoFileId: number | null = null;
   const logoFile = formData.get("logo_file");
   if (logoFile instanceof File && logoFile.size > 0) {
     if (!ALLOWED_IMAGE_TYPES.includes(logoFile.type)) {
@@ -68,12 +56,6 @@ export async function POST(req: NextRequest) {
         { status: 422 },
       );
     }
-    logoFileId = await uploadImageToStrapi(logoFile, LOG);
-    if (!logoFileId) {
-      console.warn(
-        `[${LOG}] Logo upload failed — submission will proceed without logo.`,
-      );
-    }
   }
 
   const payload = {
@@ -85,7 +67,6 @@ export async function POST(req: NextRequest) {
     ...readmeFields(formData),
     submission_notes: str(formData.get("submission_notes")),
     submitter_agreed_to_terms: true,
-    icon: logoFileId,
     owner_type,
     owner_id:
       owner_type === "plugin::better-auth.organization" ? owner_id : null,

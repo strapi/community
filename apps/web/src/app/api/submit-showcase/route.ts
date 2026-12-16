@@ -1,23 +1,12 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { hasSession } from "@/features/submit/server/session";
 import {
   ALLOWED_IMAGE_TYPES,
   MAX_LOGO_SIZE,
   parseCategories,
   str,
-  uploadImageToStrapi,
 } from "@/features/submit/server/strapi";
 
-const LOG = "submit-showcase";
-
 export async function POST(req: NextRequest) {
-  if (!(await hasSession(req))) {
-    return NextResponse.json(
-      { error: "You need to be signed in to submit." },
-      { status: 401 },
-    );
-  }
-
   let formData: FormData;
   try {
     formData = await req.formData();
@@ -50,7 +39,6 @@ export async function POST(req: NextRequest) {
     errors.push("A screenshot of the project is required.");
   if (errors.length > 0) return NextResponse.json({ errors }, { status: 422 });
 
-  let imageFileId: number | null = null;
   if (imageFile instanceof File) {
     if (!ALLOWED_IMAGE_TYPES.includes(imageFile.type)) {
       return NextResponse.json(
@@ -64,14 +52,6 @@ export async function POST(req: NextRequest) {
         { status: 422 },
       );
     }
-    imageFileId = await uploadImageToStrapi(imageFile, LOG);
-    if (!imageFileId) {
-      console.error(`[${LOG}] Screenshot upload failed.`);
-      return NextResponse.json(
-        { error: "The screenshot could not be uploaded. Please try again." },
-        { status: 502 },
-      );
-    }
   }
 
   const payload = {
@@ -81,7 +61,6 @@ export async function POST(req: NextRequest) {
     categories_list: parseCategories(formData.get("categories_list")),
     submission_notes: str(formData.get("submission_notes")),
     submitter_agreed_to_terms: true,
-    image: imageFileId,
     owner_type,
     owner_id:
       owner_type === "plugin::better-auth.organization" ? owner_id : null,
