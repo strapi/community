@@ -41,6 +41,17 @@ export default ({ env }) => [
       // or modify their account data. Restrict to the web app's own origin
       // instead.
       origin: [env("WEBSITE_URL")],
+      // Strapi's default allow-list, plus the reCAPTCHA token header the web
+      // app's auth client sends on sign-up/sign-in/password reset (checked by
+      // better-auth's `captcha()` plugin, lib/auth.ts). Without it the
+      // browser's preflight fails and those requests never leave the page.
+      headers: [
+        "Content-Type",
+        "Authorization",
+        "Origin",
+        "Accept",
+        "x-captcha-response",
+      ],
     },
   },
   "strapi::poweredBy",

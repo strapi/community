@@ -7,6 +7,7 @@ import { AcceptInvitationView } from "@/features/auth/components/accept-invitati
 import { AuthErrorRedirect } from "@/features/auth/components/auth-error-redirect";
 import { AuthNotice } from "@/features/auth/components/auth-notice";
 import { AuthView } from "@/features/auth/components/auth-view";
+import { CaptchaAuthUIProvider } from "@/features/auth/components/captcha-auth-ui-provider";
 import { CheckEmailView } from "@/features/auth/components/check-email-view";
 import { SignUpAuthView } from "@/features/auth/components/sign-up-auth-view";
 import { TwoFactorAuthView } from "@/features/auth/components/two-factor-auth-view";
@@ -45,6 +46,11 @@ const TITLES: Record<string, string> = {
   // sign-up and sign-in forms navigates to when the email isn't verified.
   "check-email": "Check your email",
 };
+
+// Views (rendered by the plain <AuthView>) whose form hits an endpoint
+// guarded by the CMS's `captcha()` plugin. Sign-up is too, but
+// <SignUpAuthView> sets up its own provider with captcha.
+const CAPTCHA_VIEWS = new Set(["sign-in", "forgot-password"]);
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { path } = await params;
@@ -122,6 +128,10 @@ export default async function AuthPage({ params, searchParams }: Props) {
             <SignUpAuthView pathname={pathname} />
           ) : view === "two-factor" ? (
             <TwoFactorAuthView pathname={pathname} />
+          ) : view && CAPTCHA_VIEWS.has(view) ? (
+            <CaptchaAuthUIProvider>
+              <AuthView pathname={pathname} />
+            </CaptchaAuthUIProvider>
           ) : (
             <AuthView pathname={pathname} />
           )}

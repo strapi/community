@@ -65,10 +65,7 @@ function validate(f: TemplateFormFields): FieldErrors<TemplateFormFields> {
   return e;
 }
 
-function buildFormData(
-  fields: TemplateFormFields,
-  recaptchaToken: string,
-): FormData {
+function buildFormData(fields: TemplateFormFields): FormData {
   const form = new FormData();
   form.append("template_name", fields.template_name.trim());
   form.append("repository_url", fields.repository_url.trim());
@@ -79,7 +76,6 @@ function buildFormData(
   form.append("submission_notes", fields.submission_notes.trim());
   form.append("categories_list", JSON.stringify(fields.categories_list));
   form.append("submitter_agreed_to_terms", "true");
-  form.append("recaptcha_token", recaptchaToken);
   form.append("owner_type", fields.owner_type);
   if (fields.owner_id !== null)
     form.append("owner_id", String(fields.owner_id));
@@ -125,7 +121,6 @@ export function SubmitTemplateForm({
     validate,
     apiEndpoint: "/api/submit-template",
     submissionKind: "templates",
-    recaptchaAction: "submit_template",
     buildFormData,
   });
 

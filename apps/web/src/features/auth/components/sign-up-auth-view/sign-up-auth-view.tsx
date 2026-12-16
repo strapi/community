@@ -13,7 +13,8 @@ import { useAuthUIProviderProps } from "../../lib/use-auth-ui-props";
  * shared config.
  */
 export function SignUpAuthView({ pathname }: { pathname: string }) {
-  const authUIProviderProps = useAuthUIProviderProps();
+  // Sign-up is guarded by the CMS's `captcha()` plugin.
+  const authUIProviderProps = useAuthUIProviderProps({ captcha: true });
 
   return (
     <AuthUIProvider {...authUIProviderProps} magicLink={false}>

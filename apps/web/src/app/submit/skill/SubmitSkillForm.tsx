@@ -64,10 +64,7 @@ function validate(f: SkillFormFields): FieldErrors<SkillFormFields> {
   return e;
 }
 
-function buildFormData(
-  fields: SkillFormFields,
-  recaptchaToken: string,
-): FormData {
+function buildFormData(fields: SkillFormFields): FormData {
   const form = new FormData();
   form.append("skill_name", fields.skill_name.trim());
   form.append("repository_url", fields.repository_url.trim());
@@ -77,7 +74,6 @@ function buildFormData(
   form.append("submission_notes", fields.submission_notes.trim());
   form.append("categories_list", JSON.stringify(fields.categories_list));
   form.append("submitter_agreed_to_terms", "true");
-  form.append("recaptcha_token", recaptchaToken);
   form.append("owner_type", fields.owner_type);
   if (fields.owner_id !== null)
     form.append("owner_id", String(fields.owner_id));
@@ -127,7 +123,6 @@ export function SubmitSkillForm({
     validate,
     apiEndpoint: "/api/submit-skill",
     submissionKind: "skills",
-    recaptchaAction: "submit_skill",
     buildFormData,
   });
 
