@@ -199,6 +199,80 @@ export default factories.createCoreService(
     },
 
     /**
+     * Organizations `userId` is an owner/admin of, with their partner and
+     * application status. Backs `GET /organizations/partner-applications`.
+     */
+    async getPartnerApplications({ userId }: { userId: string | number }) {
+      const memberships = await strapi
+        .documents("plugin::better-auth.member")
+        .findMany({
+          filters: { userId, role: { $in: ["admin", "owner"] } },
+          fields: ["organizationId"],
+        });
+      if (memberships.length === 0) return [];
+
+      const organizations = await strapi
+        .documents("plugin::better-auth.organization")
+        .findMany({
+          filters: {
+            id: {
+              $in: memberships.map(({ organizationId }) => organizationId),
+            },
+          },
+          fields: [
+            "id",
+            "name",
+            "slug",
+            "partner",
+            "partner_application_status",
+          ],
+          populate: { profile: { fields: ["website"] } },
+          sort: { name: "asc" },
+        });
+
+      return organizations.map((organization) => ({
+        id: organization.id,
+        name: organization.name,
+        slug: organization.slug,
+        website: organization.profile?.website ?? null,
+        status: organization.partner
+          ? "partner"
+          : (organization.partner_application_status ?? "none"),
+      }));
+    },
+
+    async getPartnerApplicationState({
+      organizationId,
+    }: {
+      organizationId: string;
+    }) {
+      const [organization] = await strapi
+        .documents("plugin::better-auth.organization")
+        .findMany({
+          filters: { id: organizationId },
+          fields: ["documentId", "partner", "partner_application_status"],
+        });
+      return organization ?? null;
+    },
+
+    async markPartnerApplicationPending({
+      documentId,
+      email,
+    }: {
+      documentId: string;
+      email: string;
+    }) {
+      await strapi.documents("plugin::better-auth.organization").update({
+        documentId,
+        data: {
+          partner_application_status: "pending",
+          partner_application_email: email,
+          partner_application_date: new Date().toISOString(),
+        },
+      });
+    },
+
+    /**
      * The partner portal's gated content for a partner organization:
      * its level, the benefits listed for that level, and every published
      * resource its level unlocks (both the resource's own

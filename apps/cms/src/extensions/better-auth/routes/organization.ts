@@ -39,6 +39,19 @@ export default {
       },
       {
         method: "GET",
+        path: "/organizations/partner-applications",
+        handler: "organization.partnerApplications",
+        config: {
+          // Same as `/organizations/mine` — must stay registered before
+          // `/organizations/:id`.
+          auth: false,
+          policies: ["plugin::better-auth.is-authenticated"],
+          middlewares: [],
+          prefix: "",
+        },
+      },
+      {
+        method: "GET",
         path: "/organizations/:id",
         handler: "organization.findOne",
         config: {
@@ -82,6 +95,20 @@ export default {
           policies: [
             "plugin::better-auth.is-authenticated",
             "plugin::better-auth.is-organization-member",
+          ],
+          middlewares: [],
+          prefix: "",
+        },
+      },
+      {
+        method: "POST",
+        path: "/organizations/:id/partner-application",
+        handler: "organization.applyForPartnership",
+        config: {
+          auth: false,
+          policies: [
+            "plugin::better-auth.is-authenticated",
+            "plugin::better-auth.is-organization-owner",
           ],
           middlewares: [],
           prefix: "",

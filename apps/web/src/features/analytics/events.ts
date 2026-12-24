@@ -27,6 +27,7 @@ export type PageType =
   | "submit_template"
   | "submit_showcase"
   | "submit_skill"
+  | "submit_partner"
   | "auth"
   | "account"
   | "org_settings"

@@ -109,6 +109,23 @@
       },
       "enum": ["Enterprise", "Business", "Community"]
     },
+    "partner_application_status": {
+      "type": "enumeration",
+      "private": true,
+      "enum": ["pending", "approved", "declined"]
+    },
+    "partner_application_email": {
+      "type": "string",
+      "private": true
+    },
+    "partner_application_date": {
+      "type": "datetime",
+      "private": true
+    },
+    "hubspot_company_id": {
+      "type": "string",
+      "private": true
+    },
     "profile": {
       "type": "relation",
       "relation": "oneToOne",

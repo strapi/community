@@ -18,6 +18,7 @@ import {
 } from "@daveyplate/better-auth-ui";
 import { ArrowUpRightIcon, HandshakeIcon, MenuIcon, XIcon } from "lucide-react";
 import { useContext, useEffect, useMemo, useState } from "react";
+import { usePartnerApplications } from "@/features/partner-application/lib/partner-application";
 import { usePartnerOrganizations } from "@/features/partner-portal/lib/partner-organizations";
 import { SubmissionsView } from "@/features/submissions/components/submissions-view";
 import { isSubmissionType } from "@/features/submissions/lib/submission-types";
@@ -133,19 +134,55 @@ export function OrganizationView({
     (partnerOrganization) => partnerOrganization.slug === slug,
   );
 
-  const partnerPortalLink = (className?: string) =>
-    hasPartnerPortal && (
-      <Link
-        href={`/partner/${slug}`}
-        className={cn(
-          "inline-flex items-center justify-center gap-1.5 rounded-md border border-(--color-primary200) bg-(--color-primary100) px-3 py-2 text-sm font-semibold text-(--color-primary600) transition-colors hover:border-(--color-primary600)",
-          className,
-        )}
-      >
-        <HandshakeIcon className="size-4 shrink-0" />
-        Partner portal
-      </Link>
-    );
+  // Owners/admins of any other organization can apply to become one, or see
+  // that their application is in review.
+  const { enabled: applicationsEnabled, organizations: applicants } =
+    usePartnerApplications();
+  const applicationStatus =
+    applicationsEnabled && !hasPartnerPortal
+      ? applicants.find((applicant) => applicant.slug === slug)?.status
+      : undefined;
+
+  const partnerLinkClassName =
+    "inline-flex items-center justify-center gap-1.5 rounded-md border border-(--color-primary200) bg-(--color-primary100) px-3 py-2 text-sm font-semibold text-(--color-primary600) transition-colors hover:border-(--color-primary600)";
+
+  const partnerPortalLink = (className?: string) => {
+    if (hasPartnerPortal) {
+      return (
+        <Link
+          href={`/partner/${slug}`}
+          className={cn(partnerLinkClassName, className)}
+        >
+          <HandshakeIcon className="size-4 shrink-0" />
+          Partner portal
+        </Link>
+      );
+    }
+    if (applicationStatus === "none") {
+      return (
+        <Link
+          href={`/submit/partner?org=${slug}`}
+          className={cn(partnerLinkClassName, className)}
+        >
+          <HandshakeIcon className="size-4 shrink-0" />
+          Become a partner
+        </Link>
+      );
+    }
+    if (applicationStatus === "pending") {
+      return (
+        <span
+          className={cn(
+            "text-center text-sm text-(--color-neutral600)",
+            className,
+          )}
+        >
+          Partner application in review
+        </span>
+      );
+    }
+    return null;
+  };
 
   const navItems = useMemo(() => {
     const items: { view: View; label: string }[] = [

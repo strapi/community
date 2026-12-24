@@ -1,5 +1,6 @@
 import type { Core } from "@strapi/strapi";
 import { refreshImpersonationAdmins } from "./lib/auth-impersonation";
+import { registerPartnerSync } from "./lib/partner-application/sync";
 import { migrateProfileLinks } from "./migration/profile-links";
 import { seedEmailTemplates } from "./seed/email-templates";
 import { seedRoadmapPage } from "./seed/roadmap-page";
@@ -27,6 +28,8 @@ export default {
         }`,
       );
     }
+
+    registerPartnerSync(strapi);
 
     if (process.env.ENABLE_MIGRATION !== "true") {
       return;
