@@ -5,6 +5,11 @@
 import { factories } from "@strapi/strapi";
 import { fromNodeHeaders } from "better-auth/node";
 import {
+  isPartnerFormConfigured,
+  submitPartnerForm,
+} from "../../../lib/partner-application/hubspot";
+import { buildSubmission } from "../../../lib/partner-application/rules";
+import {
   getPluginService,
   organizationProfileFields,
   pickProfileLinks,
@@ -124,6 +129,85 @@ export default factories.createCoreController(
       if (!resource) return ctx.notFound();
 
       ctx.body = resource;
+    },
+
+    /**
+     * GET /organizations/partner-applications — organizations the caller
+     * is an owner/admin of, with where each one stands in the partner
+     * program. `enabled` is false until the HubSpot form is configured,
+     * which keeps every "become a partner" entry point hidden.
+     */
+    async partnerApplications(ctx) {
+      const session = ctx.state.betterAuthSession;
+
+      ctx.body = {
+        enabled: isPartnerFormConfigured(),
+        organizations: await getPluginService(
+          "organization",
+        ).getPartnerApplications({ userId: session.user.id }),
+      };
+    },
+
+    /**
+     * POST /organizations/:id/partner-application — sends the application
+     * to HubSpot's partner form. This never grants access: the partner sync
+     * (`lib/partner-application/sync.ts`) does, once it's approved in
+     * HubSpot. Gated by the `is-authenticated` and `is-organization-owner`
+     * policies.
+     */
+    async applyForPartnership(ctx) {
+      if (!isPartnerFormConfigured()) return ctx.notFound();
+
+      const { id } = ctx.params;
+      const { user } = ctx.state.betterAuthSession;
+      const service = getPluginService("organization");
+
+      const organization = await service.getPartnerApplicationState({
+        organizationId: id,
+      });
+      if (!organization) return ctx.notFound();
+      if (organization.partner) {
+        return ctx.badRequest("This organization is already a partner.");
+      }
+      // A declined application is reopened in HubSpot, not by applying again.
+      if (organization.partner_application_status) {
+        return ctx.badRequest("This organization has already applied.");
+      }
+
+      // The email always comes from the session, never from the form, and
+      // must be verified: the sync matches the application to a HubSpot
+      // company by its domain.
+      if (!user.emailVerified) {
+        return ctx.badRequest("Verify your email address before applying.");
+      }
+      const submission = buildSubmission({
+        answers: ctx.request.body ?? {},
+        email: user.email,
+        pageUri: `${process.env.WEBSITE_URL?.replace(/\/+$/, "")}/submit/partner`,
+      });
+      if ("errors" in submission) {
+        return ctx.badRequest(submission.errors.join(" "));
+      }
+
+      try {
+        await submitPartnerForm(submission.payload);
+      } catch (error) {
+        strapi.log.error(
+          `[partner-application] submission for organization ${id} failed: ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+        );
+        return ctx.badRequest(
+          "We couldn't send your application. Please try again later.",
+        );
+      }
+
+      await service.markPartnerApplicationPending({
+        documentId: organization.documentId,
+        email: user.email,
+      });
+
+      ctx.body = { status: "pending" };
     },
 
     async members(ctx) {

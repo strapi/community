@@ -2026,6 +2026,7 @@ export interface PluginBetterAuthOrganization
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
+    hubspot_company_id: Schema.Attribute.String & Schema.Attribute.Private;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<
       'oneToMany',
@@ -2052,6 +2053,14 @@ export interface PluginBetterAuthOrganization
         };
       }>;
     partner: Schema.Attribute.Boolean;
+    partner_application_date: Schema.Attribute.DateTime &
+      Schema.Attribute.Private;
+    partner_application_email: Schema.Attribute.String &
+      Schema.Attribute.Private;
+    partner_application_status: Schema.Attribute.Enumeration<
+      ['pending', 'approved', 'declined']
+    > &
+      Schema.Attribute.Private;
     partner_level: Schema.Attribute.Enumeration<
       ['Enterprise', 'Business', 'Community']
     >;
